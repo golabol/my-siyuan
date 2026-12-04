@@ -9,6 +9,20 @@ index a498b02c84..b4c894cbe7 100644
 +
 +# Ignore Patches
 +*.patch
+diff --git a/app/src/config/tabs/appearanceRuntime.ts b/app/src/config/tabs/appearanceRuntime.ts
+index 0be1c62b2a..8188dd7532 100644
+--- a/app/src/config/tabs/appearanceRuntime.ts
++++ b/app/src/config/tabs/appearanceRuntime.ts
+@@ -82,7 +82,8 @@ const applyAppearanceConfig = async (data: Config.IAppearance, refresh?: IAppear
+     // 启动初始化传入当前配置本身，需要完整加载外观资源；重复推送仍使用原位同步。
+     const appearanceKeys = Object.keys({...prevAppearance, ...data}) as Array<keyof Config.IAppearance>;
+     const inPlaceKeys = new Set(["bodyGradient", "compactMode", "globalFontFamilies", "menuMouseScroll", "pdfTheme",
+-        "outlineKeepCurrentExpand", "mobileBars", "lockScreenWallpaper", "showFloatingDockBar", "showFloatingStatusBar"]);
++        "outlineKeepCurrentExpand", "mobileBars", "lockScreenWallpaper", "showFloatingDockBar", "showFloatingStatusBar",
++        "remoteIconProvider", "flatIconAPIKey"]);
+     const inPlace = !refresh && prevAppearance !== data &&
+         appearanceKeys.every(key => inPlaceKeys.has(key) ||
+             JSON.stringify(prevAppearance[key]) === JSON.stringify(data[key]));
 diff --git a/app/src/config/tabs/appearanceTab.ts b/app/src/config/tabs/appearanceTab.ts
 index 2b931f0a79..6fea44f849 100644
 --- a/app/src/config/tabs/appearanceTab.ts
@@ -566,6 +580,35 @@ index c3f2863bd2..d13426d49d 100644
          }
          this.emojiBrowseMode = value === "";
          this.emojiPanel.renderSearch(value, 256);
+diff --git a/app/src/types/api/index.d.ts b/app/src/types/api/index.d.ts
+index 00625d67b3..7a5cbdf133 100644
+--- a/app/src/types/api/index.d.ts
++++ b/app/src/types/api/index.d.ts
+@@ -2126,7 +2126,7 @@ export type SearchWidgetResult = { "content": string; "name": string; };
+ 
+ export type SetAIRequestInput = { "agent"?: SettingAgentInput | null; "decision"?: SettingDecisionInput | null; "editing"?: SettingEditingInput | null; "embedding"?: SettingEmbeddingInput | null; "imageGeneration"?: SettingImageGenerationInput | null; "mcp"?: SettingMCPInput | null; "memory"?: SettingMemoryInput | null; "providers"?: Array<SettingProviderInput | null> | null; "rerank"?: SettingRerankInput | null; "web"?: SettingAIWebInput | null; };
+ 
+-export type SetAppearanceRequestInput = { "bodyGradient"?: SettingBodyGradientInput | null; "closeButtonBehavior"?: number | null; "codeBlockThemeDark"?: string | null; "codeBlockThemeLight"?: string | null; "compactMode"?: boolean | null; "darkThemes"?: Array<SettingAppearanceThemeInput | null> | null; "entryVisibility"?: SettingEntryVisibilityInput | null; "globalFontFamilies"?: Array<SettingEditorFontInput | null> | null; "hideStatusBar"?: boolean | null; "hideToolbar"?: boolean | null; "icon"?: string | null; "iconVer"?: string | null; "icons"?: Array<SettingAppearanceIconInput | null> | null; "lang"?: string | null; "lightThemes"?: Array<SettingAppearanceThemeInput | null> | null; "lockScreenWallpaper"?: boolean | null; "menuMouseScroll"?: boolean | null; "mobileBars"?: SettingMobileBarsInput | null; "mode"?: number | null; "modeOS"?: boolean | null; "notifications"?: SettingNotificationsInput | null; "outlineKeepCurrentExpand"?: boolean | null; "pdfTheme"?: SettingPDFThemeInput | null; "showFloatingDockBar"?: boolean | null; "showFloatingStatusBar"?: boolean | null; "statusBar"?: SettingStatusBarInput | null; "themeDark"?: string | null; "themeJS"?: boolean | null; "themeLight"?: string | null; "themeVer"?: string | null; };
++export type SetAppearanceRequestInput = { "bodyGradient"?: SettingBodyGradientInput | null; "closeButtonBehavior"?: number | null; "codeBlockThemeDark"?: string | null; "codeBlockThemeLight"?: string | null; "compactMode"?: boolean | null; "darkThemes"?: Array<SettingAppearanceThemeInput | null> | null; "entryVisibility"?: SettingEntryVisibilityInput | null; "flatIconAPIKey"?: string | null; "globalFontFamilies"?: Array<SettingEditorFontInput | null> | null; "hideStatusBar"?: boolean | null; "hideToolbar"?: boolean | null; "icon"?: string | null; "iconVer"?: string | null; "icons"?: Array<SettingAppearanceIconInput | null> | null; "lang"?: string | null; "lightThemes"?: Array<SettingAppearanceThemeInput | null> | null; "lockScreenWallpaper"?: boolean | null; "menuMouseScroll"?: boolean | null; "mobileBars"?: SettingMobileBarsInput | null; "mode"?: number | null; "modeOS"?: boolean | null; "notifications"?: SettingNotificationsInput | null; "outlineKeepCurrentExpand"?: boolean | null; "pdfTheme"?: SettingPDFThemeInput | null; "remoteIconProvider"?: string | null; "showFloatingDockBar"?: boolean | null; "showFloatingStatusBar"?: boolean | null; "statusBar"?: SettingStatusBarInput | null; "themeDark"?: string | null; "themeJS"?: boolean | null; "themeLight"?: string | null; "themeVer"?: string | null; };
+ 
+ export type SetAssetAnnotationRequestInput = { "baseData"?: string | null; "data": string; "path": string; };
+ 
+@@ -2220,13 +2220,13 @@ export type SettingAgentSkills = { "builtinDisabled": Array<string> | null; "use
+ 
+ export type SettingAgentSkillsInput = { "builtinDisabled"?: Array<string> | null; "userEnabled"?: Array<string> | null; };
+ 
+-export type SettingAppearance = { "bodyGradient": SettingBodyGradient | null; "closeButtonBehavior": number; "codeBlockThemeDark": string; "codeBlockThemeLight": string; "compactMode": boolean; "darkThemes": Array<SettingAppearanceTheme | null> | null; "entryVisibility": SettingEntryVisibility | null; "globalFontFamilies": Array<SettingEditorFont | null> | null; "hideStatusBar": boolean; "hideToolbar": boolean; "icon": string; "iconVer": string; "icons": Array<SettingAppearanceIcon | null> | null; "lang": string; "lightThemes": Array<SettingAppearanceTheme | null> | null; "lockScreenWallpaper": boolean; "menuMouseScroll": boolean; "mobileBars": SettingMobileBars | null; "mode": number; "modeOS": boolean; "notifications": SettingNotifications | null; "outlineKeepCurrentExpand": boolean; "pdfTheme": SettingPDFTheme | null; "showFloatingDockBar": boolean | null; "showFloatingStatusBar": boolean; "statusBar": SettingStatusBar | null; "themeDark": string; "themeJS": boolean; "themeLight": string; "themeVer": string; };
++export type SettingAppearance = { "bodyGradient": SettingBodyGradient | null; "closeButtonBehavior": number; "codeBlockThemeDark": string; "codeBlockThemeLight": string; "compactMode": boolean; "darkThemes": Array<SettingAppearanceTheme | null> | null; "entryVisibility": SettingEntryVisibility | null; "flatIconAPIKey": string; "globalFontFamilies": Array<SettingEditorFont | null> | null; "hideStatusBar": boolean; "hideToolbar": boolean; "icon": string; "iconVer": string; "icons": Array<SettingAppearanceIcon | null> | null; "lang": string; "lightThemes": Array<SettingAppearanceTheme | null> | null; "lockScreenWallpaper": boolean; "menuMouseScroll": boolean; "mobileBars": SettingMobileBars | null; "mode": number; "modeOS": boolean; "notifications": SettingNotifications | null; "outlineKeepCurrentExpand": boolean; "pdfTheme": SettingPDFTheme | null; "remoteIconProvider": string; "showFloatingDockBar": boolean | null; "showFloatingStatusBar": boolean; "statusBar": SettingStatusBar | null; "themeDark": string; "themeJS": boolean; "themeLight": string; "themeVer": string; };
+ 
+ export type SettingAppearanceIcon = { "label": string; "name": string; };
+ 
+ export type SettingAppearanceIconInput = { "label"?: string | null; "name"?: string | null; };
+ 
+-export type SettingAppearanceInput = { "bodyGradient"?: SettingBodyGradientInput | null; "closeButtonBehavior"?: number | null; "codeBlockThemeDark"?: string | null; "codeBlockThemeLight"?: string | null; "compactMode"?: boolean | null; "darkThemes"?: Array<SettingAppearanceThemeInput | null> | null; "entryVisibility"?: SettingEntryVisibilityInput | null; "globalFontFamilies"?: Array<SettingEditorFontInput | null> | null; "hideStatusBar"?: boolean | null; "hideToolbar"?: boolean | null; "icon"?: string | null; "iconVer"?: string | null; "icons"?: Array<SettingAppearanceIconInput | null> | null; "lang"?: string | null; "lightThemes"?: Array<SettingAppearanceThemeInput | null> | null; "lockScreenWallpaper"?: boolean | null; "menuMouseScroll"?: boolean | null; "mobileBars"?: SettingMobileBarsInput | null; "mode"?: number | null; "modeOS"?: boolean | null; "notifications"?: SettingNotificationsInput | null; "outlineKeepCurrentExpand"?: boolean | null; "pdfTheme"?: SettingPDFThemeInput | null; "showFloatingDockBar"?: boolean | null; "showFloatingStatusBar"?: boolean | null; "statusBar"?: SettingStatusBarInput | null; "themeDark"?: string | null; "themeJS"?: boolean | null; "themeLight"?: string | null; "themeVer"?: string | null; };
++export type SettingAppearanceInput = { "bodyGradient"?: SettingBodyGradientInput | null; "closeButtonBehavior"?: number | null; "codeBlockThemeDark"?: string | null; "codeBlockThemeLight"?: string | null; "compactMode"?: boolean | null; "darkThemes"?: Array<SettingAppearanceThemeInput | null> | null; "entryVisibility"?: SettingEntryVisibilityInput | null; "flatIconAPIKey"?: string | null; "globalFontFamilies"?: Array<SettingEditorFontInput | null> | null; "hideStatusBar"?: boolean | null; "hideToolbar"?: boolean | null; "icon"?: string | null; "iconVer"?: string | null; "icons"?: Array<SettingAppearanceIconInput | null> | null; "lang"?: string | null; "lightThemes"?: Array<SettingAppearanceThemeInput | null> | null; "lockScreenWallpaper"?: boolean | null; "menuMouseScroll"?: boolean | null; "mobileBars"?: SettingMobileBarsInput | null; "mode"?: number | null; "modeOS"?: boolean | null; "notifications"?: SettingNotificationsInput | null; "outlineKeepCurrentExpand"?: boolean | null; "pdfTheme"?: SettingPDFThemeInput | null; "remoteIconProvider"?: string | null; "showFloatingDockBar"?: boolean | null; "showFloatingStatusBar"?: boolean | null; "statusBar"?: SettingStatusBarInput | null; "themeDark"?: string | null; "themeJS"?: boolean | null; "themeLight"?: string | null; "themeVer"?: string | null; };
+ 
+ export type SettingAppearanceTheme = { "frontends"?: Array<string>; "label": string; "name": string; };
+ 
 diff --git a/app/src/types/config.d.ts b/app/src/types/config.d.ts
 index df7442a7f1..6f63085e9f 100644
 --- a/app/src/types/config.d.ts
@@ -685,6 +728,140 @@ index 089f1aae71..aeb2d1e378 100644
 +  };
 +}
 +
+diff --git a/kernel/api/setting_contract.go b/kernel/api/setting_contract.go
+index 323079f187..f3d570828a 100644
+--- a/kernel/api/setting_contract.go
++++ b/kernel/api/setting_contract.go
+@@ -676,6 +676,8 @@ func settingAppearancePayload(value *conf.Appearance) *apicontract.SettingAppear
+ 	result.StatusBar = settingStatusBarPayload(value.StatusBar)
+ 	result.Notifications = settingNotificationsPayload(value.Notifications)
+ 	result.EntryVisibility = settingEntryVisibilityPayload(value.EntryVisibility)
++	result.RemoteIconProvider = value.RemoteIconProvider
++	result.FlatIconAPIKey = value.FlatIconAPIKey
+ 	return result
+ }
+ 
+diff --git a/kernel/apicontract/schema.json b/kernel/apicontract/schema.json
+index dc235a07c5..bb0d39516a 100644
+--- a/kernel/apicontract/schema.json
++++ b/kernel/apicontract/schema.json
+@@ -44376,6 +44376,16 @@
+             }
+           ]
+         },
++        "flatIconAPIKey": {
++          "anyOf": [
++            {
++              "type": "string"
++            },
++            {
++              "type": "null"
++            }
++          ]
++        },
+         "globalFontFamilies": {
+           "anyOf": [
+             {
+@@ -44566,6 +44576,16 @@
+             }
+           ]
+         },
++        "remoteIconProvider": {
++          "anyOf": [
++            {
++              "type": "string"
++            },
++            {
++              "type": "null"
++            }
++          ]
++        },
+         "showFloatingDockBar": {
+           "anyOf": [
+             {
+@@ -47998,6 +48018,9 @@
+             }
+           ]
+         },
++        "flatIconAPIKey": {
++          "type": "string"
++        },
+         "globalFontFamilies": {
+           "anyOf": [
+             {
+@@ -48118,6 +48141,9 @@
+             }
+           ]
+         },
++        "remoteIconProvider": {
++          "type": "string"
++        },
+         "showFloatingDockBar": {
+           "anyOf": [
+             {
+@@ -48162,6 +48188,7 @@
+         "compactMode",
+         "darkThemes",
+         "entryVisibility",
++        "flatIconAPIKey",
+         "globalFontFamilies",
+         "hideStatusBar",
+         "hideToolbar",
+@@ -48178,6 +48205,7 @@
+         "notifications",
+         "outlineKeepCurrentExpand",
+         "pdfTheme",
++        "remoteIconProvider",
+         "showFloatingDockBar",
+         "showFloatingStatusBar",
+         "statusBar",
+@@ -48313,6 +48341,16 @@
+             }
+           ]
+         },
++        "flatIconAPIKey": {
++          "anyOf": [
++            {
++              "type": "string"
++            },
++            {
++              "type": "null"
++            }
++          ]
++        },
+         "globalFontFamilies": {
+           "anyOf": [
+             {
+@@ -48503,6 +48541,16 @@
+             }
+           ]
+         },
++        "remoteIconProvider": {
++          "anyOf": [
++            {
++              "type": "string"
++            },
++            {
++              "type": "null"
++            }
++          ]
++        },
+         "showFloatingDockBar": {
+           "anyOf": [
+             {
+diff --git a/kernel/apicontract/setting.go b/kernel/apicontract/setting.go
+index 25c9b642af..90cd08fe6b 100644
+--- a/kernel/apicontract/setting.go
++++ b/kernel/apicontract/setting.go
+@@ -511,6 +511,8 @@ type SettingAppearance struct {
+ 	StatusBar                *SettingStatusBar         `json:"statusBar" api:"optional,nullable"`
+ 	Notifications            *SettingNotifications     `json:"notifications" api:"optional,nullable"`
+ 	EntryVisibility          *SettingEntryVisibility   `json:"entryVisibility" api:"optional,nullable"`
++	RemoteIconProvider       string                    `json:"remoteIconProvider" api:"optional,nullable"`
++	FlatIconAPIKey           string                    `json:"flatIconAPIKey" api:"optional,nullable"`
+ }
+ 
+ // SettingPDFTheme 明亮界面默认 light，暗黑界面默认 dark；主题值只接受 light、dark。
 diff --git a/kernel/conf/appearance.go b/kernel/conf/appearance.go
 index 4f7aaccb3a..be75c2786a 100644
 --- a/kernel/conf/appearance.go
