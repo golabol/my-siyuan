@@ -67,7 +67,8 @@ jobs:
 
           # Normalize patch line endings (CRLF breaks git apply on Windows)
           for p in kernel.patch local-vip.patch icon.patch; do
-            sed -i 's/\r$//' "${{ github.workspace }}/siyuan-note/patches/siyuan/$p"
+            f="${{ github.workspace }}/siyuan-note/patches/siyuan/$p"
+            tr -d '\r' < "$f" > "$f.tmp" && mv "$f.tmp" "$f"
           done
 
           git clone --branch "${{ github.event.inputs.version }}" --depth=1 https://github.com/siyuan-note/siyuan.git
