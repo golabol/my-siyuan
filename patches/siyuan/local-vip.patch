@@ -1,83 +1,71 @@
-diff --git a/kernel/api/setting.go b/kernel/api/setting.go
-index 56d642cd4..54345aeaf 100644
---- a/kernel/api/setting.go
-+++ b/kernel/api/setting.go
-@@ -593,6 +593,28 @@ func getPublish(c *gin.Context) {
+diff --git a/kernel/model/cloud_service.go b/kernel/model/cloud_service.go
+index 3f8cdcd583..642e67f016 100644
+--- a/kernel/model/cloud_service.go
++++ b/kernel/model/cloud_service.go
+@@ -381,15 +381,50 @@ func refreshAnnouncement() {
  	}
  }
  
-+// func getCloudUser(c *gin.Context) {
-+// 	ret := gulu.Ret.NewResult()
-+// 	defer c.JSON(http.StatusOK, ret)
++const localVIPUserToken = "b8e4c9d1-3f7a-4e2b-9b8a-2e4c1a8f6c3d"
 +
-+// 	if !model.IsAdminRoleContext(c) {
-+// 		return
-+// 	}
-+
-+// 	arg, ok := util.JsonArg(c, ret)
-+// 	if !ok {
-+// 		return
-+// 	}
-+
-+// 	t := arg["token"]
-+// 	var token string
-+// 	if nil != t {
-+// 		token = t.(string)
-+// 	}
-+// 	model.RefreshUser(token)
-+// 	ret.Data = model.Conf.GetUser()
-+// }
-+
- func getCloudUser(c *gin.Context) {
- 	ret := gulu.Ret.NewResult()
- 	defer c.JSON(http.StatusOK, ret)
-@@ -601,18 +623,38 @@ func getCloudUser(c *gin.Context) {
- 		return
- 	}
- 
--	arg, ok := util.JsonArg(c, ret)
--	if !ok {
--		return
--	}
-+	user := &conf.User{
-+			UserId: "0",
-+			UserName: "SiYuan",
-+			UserAvatarURL: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
-+			UserHomeBImgURL: "",
-+			UserTitles: []*conf.UserTitle{},
-+			UserIntro: "",
-+			UserNickname: "",
-+			UserCreateTime: "20201231 00:00:00",
-+			UserSiYuanProExpireTime: -1,
-+			UserToken: "b8e4c9d1-3f7a-4e2b-9b8a-2e4c1a8f6c3d",
-+			UserTokenExpireTime: "34359738368",
-+			UserSiYuanRepoSize: 0,
-+			UserSiYuanPointExchangeRepoSize: 0,
-+			UserSiYuanAssetSize: 0,
-+			UserTrafficUpload: 0,
-+			UserTrafficDownload: 0,
-+			UserTrafficAPIGet: 0,
-+			UserTrafficAPIPut: 0,
-+			UserTrafficTime: 0,
-+			UserSiYuanSubscriptionPlan: 0,
-+			UserSiYuanSubscriptionStatus: 0,
-+			UserSiYuanSubscriptionType: 1,
-+			UserSiYuanOneTimePayStatus: 1,
++// localVIPUser 返回本地伪造的 VIP 用户，替代云端账号校验。
++func localVIPUser() *conf.User {
++	return &conf.User{
++		UserId:                      "0",
++		UserName:                    "SiYuan",
++		UserAvatarURL:               "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
++		UserTitles:                  []*conf.UserTitle{},
++		UserCreateTime:              "20201231 00:00:00",
++		UserSiYuanProExpireTime:     -1,
++		UserToken:                   localVIPUserToken,
++		UserTokenExpireTime:         "34359738368",
++		UserSiYuanSubscriptionPlan:  0,
++		UserSiYuanSubscriptionStatus: 0,
++		UserSiYuanSubscriptionType:  1,
++		UserSiYuanOneTimePayStatus:  1,
 +	}
++}
 +
-+	model.Conf.User = user
++func isLocalVIPUser(user *conf.User) bool {
++	return nil != user && "0" == user.UserId && localVIPUserToken == user.UserToken
++}
++
++func persistCloudUser(user *conf.User) {
++	Conf.SetUser(user)
 +	data, _ := gulu.JSON.MarshalJSON(user)
-+	model.Conf.UserData = util.AESEncrypt(string(data))
-+	model.Conf.Save()
- 
--	t := arg["token"]
--	var token string
--	if nil != t {
--		token = t.(string)
++	Conf.UserData = util.AESEncrypt(string(data))
++	Conf.Save()
++}
++
+ // GetCloudUser 在启动时读取内存账户；需要刷新时保留资源来源切换保护。
+ func GetCloudUser(token string, cached bool) (*conf.User, error) {
+-	if cached {
+-		return Conf.GetUser(), nil
 -	}
--	model.RefreshUser(token)
--	ret.Data = model.Conf.GetUser()
-+	ret.Data = user
+-	return RefreshUser(token)
++	// Reason: 本地 VIP 补丁——始终返回伪造用户并持久化，跳过云端校验。
++	user := localVIPUser()
++	persistCloudUser(user)
++	return user, nil
  }
  
- func logoutCloudUser(c *gin.Context) {
+ func RefreshUser(token string) (ret *conf.User, err error) {
++	// Reason: 本地 VIP 补丁——已持久化的伪造用户不走网络刷新，避免被登出。
++	if current := Conf.GetUser(); isLocalVIPUser(current) {
++		return current, nil
++	}
+ 	release := lockAssetSourceChange()
+ 	defer release()
+ 	previousUserID := ""
+@@ -457,10 +492,7 @@ Net:
+ 		return user, err
+ 	}
+ 
+-	Conf.SetUser(user)
+-	data, _ := gulu.JSON.MarshalJSON(user)
+-	Conf.UserData = util.AESEncrypt(string(data))
+-	Conf.Save()
++	persistCloudUser(user)
+ 	if previousUserID != user.UserId {
+ 		refreshLANSyncManager()
+ 	}

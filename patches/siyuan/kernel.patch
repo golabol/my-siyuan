@@ -1,34 +1,34 @@
-diff --git a/app/appearance/langs/en_US.json b/app/appearance/langs/en_US.json
-index c7be992d7..ade2f064e 100644
---- a/app/appearance/langs/en_US.json
-+++ b/app/appearance/langs/en_US.json
-@@ -1230,7 +1230,7 @@
-   "about18": "When using a non-loopback address (<code class=\"fn__code\">127.0.0.1</code>/<code class=\"fn__code\">[::1]</code>) please set the Access authorization code first",
-   "checkUpdate": "Check update",
-   "currentVer": "Current version",
--  "downloadLatestVer": "<a href=\"https://b3log.org/siyuan/en/download.html\", target=\"_blank\">Download the latest version</a>",
-+  "downloadLatestVer": "<a href=\"https://github.com/golabol/my-siyuan/releases/latest\", target=\"_blank\">Download the latest version</a>",
-   "themeLight": "Light",
-   "themeDark": "Dark",
-   "themeOS": "Follow the system",
-diff --git a/app/electron/error.html b/app/electron/error.html
-index 4dc3cd3d0..8b7b4fa83 100644
---- a/app/electron/error.html
-+++ b/app/electron/error.html
-@@ -150,7 +150,7 @@
-     </div>
-     <div class="feedback">
-         <span><a href="https://liuyun.io/article/1686530886208" target="_blank">Feedback and support</a></span>
--        <span><a href="https://b3log.org/siyuan/en/download.html" target="_blank">Download the latest version</a></span>
-+        <span><a href="https://github.com/golabol/my-siyuan/releases/latest" target="_blank">Download the latest version</a></span>
+diff --git a/app/appearance/langs/en.json b/app/appearance/langs/en.json
+index b93f3e1739..9227c9f3d7 100644
+--- a/app/appearance/langs/en.json
++++ b/app/appearance/langs/en.json
+@@ -3150,7 +3150,7 @@
+ 	"mobileModeTip": "Use mobile interface layout when disabled",
+ 	"checkUpdate": "Check update",
+ 	"currentVer": "Current version",
+-	"downloadLatestVer": "<a href=\"https://b3log.org/siyuan/en/download.html\" target=\"_blank\">Download the latest version</a>",
++	"downloadLatestVer": "<a href=\"https://github.com/golabol/my-siyuan/releases/latest\" target=\"_blank\">Download the latest version</a>",
+ 	"themeLight": "Light",
+ 	"themeDark": "Dark",
+ 	"themeOS": "Follow the system",
+diff --git a/app/electron/static/error.html b/app/electron/static/error.html
+index 803c65a662..59a304c670 100644
+--- a/app/electron/static/error.html
++++ b/app/electron/static/error.html
+@@ -197,7 +197,7 @@
+         <a href="https://ld246.com/article/1649901726096" target="_blank">求助反馈建议</a>
+         <a href="https://b3log.org/siyuan/download.html" target="_blank">下载最新版</a>
+         <a href="https://liuyun.io/article/1686530886208" target="_blank">Feedback and support</a>
+-        <a href="https://b3log.org/siyuan/en/download.html" target="_blank">Download the latest version</a>
++        <a href="https://github.com/golabol/my-siyuan/releases/latest" target="_blank">Download the latest version</a>
      </div>
      <div class="fn__flex-1"></div>
  </div>
 diff --git a/kernel/conf/sync.go b/kernel/conf/sync.go
-index 1f23e9642..9e002cbd7 100644
+index 2a24195742..9d297d3309 100644
 --- a/kernel/conf/sync.go
 +++ b/kernel/conf/sync.go
-@@ -37,8 +37,8 @@ func NewSync() *Sync {
+@@ -31,8 +31,8 @@ func NewSync() *Sync {
  		Enabled:             false,
  		Perception:          false,
  		Mode:                1,
@@ -37,51 +37,116 @@ index 1f23e9642..9e002cbd7 100644
 +		GenerateConflictDoc: true,
 +		Provider:            ProviderWebDAV,
  		Interval:            30,
+ 		LAN:                 &LANSync{MaxConcurrentReqs: 16},
  	}
+diff --git a/kernel/model/updater_release.go b/kernel/model/updater_release.go
+index 227bb04061..83af6880cd 100644
+--- a/kernel/model/updater_release.go
++++ b/kernel/model/updater_release.go
+@@ -29,8 +29,8 @@ import (
+ )
+ 
+ const (
+-	githubReleasesURL            = "https://api.github.com/repos/siyuan-note/siyuan/releases?per_page=100"
+-	githubReleaseURLPrefix       = "https://github.com/siyuan-note/siyuan/releases/tag/v"
++	githubReleasesURL            = "https://api.github.com/repos/golabol/my-siyuan/releases?per_page=100"
++	githubReleaseURLPrefix       = "https://github.com/golabol/my-siyuan/releases/tag/v"
+ 	githubAPIReleaseCacheSeconds = int64(6 * 60 * 60)
+ 	maxChecksumManifestSize      = int64(1024 * 1024)
+ )
+@@ -168,18 +168,42 @@ func getStableUpdateRelease(force bool) (*updateRelease, error) {
+ 	if "" == pkgName {
+ 		return release, nil
+ 	}
+-	checksum := getStablePackageChecksum(result, pkgName)
++	// Reason: 本地 VIP 补丁——分叉仓库的安装包可能沿用旧的 siyuan-v 前缀命名，checksum 按候选名依次查找。
++	var checksum, remoteName string
++	for _, name := range forkInstallPackageNames(release.Version) {
++		if c := getStablePackageChecksum(result, name); "" != c {
++			checksum, remoteName = c, name
++			break
++		}
++	}
+ 	if "" == checksum {
+ 		return release, nil
+ 	}
+-	githubURL := "https://github.com/siyuan-note/siyuan/releases/download/v" + version + "/" + pkgName
++	githubBase := "https://github.com/golabol/my-siyuan/releases/download/v" + version + "/"
++	urls := []string{githubBase + remoteName}
++	for _, name := range forkInstallPackageNames(release.Version) {
++		if name != remoteName {
++			urls = append(urls, githubBase+name)
++		}
++	}
+ 	release.Packages[pkgName] = &updatePackage{
+-		URLs:     getUpdatePackageURLs(pkgName, githubURL),
++		URLs:     urls,
+ 		Checksum: checksum,
+ 	}
+ 	return release, nil
  }
-diff --git a/kernel/model/updater.go b/kernel/model/updater.go
-index 747972b63..20f27566f 100644
---- a/kernel/model/updater.go
-+++ b/kernel/model/updater.go
-@@ -138,22 +138,22 @@ func getUpdatePkg() (downloadPkgURLs []string, checksum string, err error) {
- 			suffix = "mac.dmg"
+ 
++// forkInstallPackageNames 返回分叉仓库安装包可能使用的远端文件名。
++// 上游 v3.8+ 将资产命名从 siyuan-v{ver}- 改为 siyuan-{ver}-，分叉仓库两种命名都可能存在。
++func forkInstallPackageNames(version string) []string {
++	suffix := currentInstallPackageSuffix()
++	if "" == suffix {
++		return nil
++	}
++	v := strings.TrimPrefix(version, "v")
++	return []string{"siyuan-" + v + "-" + suffix, "siyuan-v" + v + "-" + suffix}
++}
++
+ func getStableReleaseURL(result map[string]any, version string) string {
+ 	releaseURL, _ := result["release"].(string)
+ 	if localized, ok := result["release_"+Conf.Lang].(string); ok && "" != localized {
+@@ -206,10 +230,9 @@ func getStablePackageChecksum(result map[string]any, pkgName string) string {
+ 	return normalizeSHA256(checksum)
+ }
+ 
++// getUpdatePackageURLs 只返回主下载地址；本地 VIP 补丁移除了 b3log/liuyun 等上游镜像。
+ func getUpdatePackageURLs(pkgName, githubURL string) []string {
+-	b3logURL := "https://release.b3log.org/siyuan/" + pkgName
+-	liuyunURL := "https://release.liuyun.io/siyuan/" + pkgName
+-	return []string{b3logURL, liuyunURL, githubURL}
++	return []string{githubURL}
+ }
+ 
+ func getGitHubUpdateRelease(channel string, force bool) (*updateRelease, error) {
+@@ -237,16 +260,24 @@ func getGitHubUpdateRelease(channel string, force bool) (*updateRelease, error)
+ 	if "" == pkgName {
+ 		return release, nil
+ 	}
+-	asset := findGitHubReleaseAsset(selected, pkgName)
+-	if nil == asset || "uploaded" != asset.State || "" == asset.BrowserDownloadURL {
++	// Reason: 本地 VIP 补丁——分叉仓库的安装包可能沿用旧的 siyuan-v 前缀命名，资产名按候选名依次查找。
++	var asset *githubReleaseAsset
++	var remoteName string
++	for _, name := range forkInstallPackageNames(version) {
++		if a := findGitHubReleaseAsset(selected, name); nil != a && "uploaded" == a.State && "" != a.BrowserDownloadURL {
++			asset, remoteName = a, name
++			break
++		}
++	}
++	if nil == asset {
+ 		return release, nil
+ 	}
+ 
+ 	checksum := normalizeSHA256(asset.Digest)
+ 	if "" == checksum {
+-		checksum, err = getGitHubManifestChecksum(context.TODO(), selected, pkgName)
++		checksum, err = getGitHubManifestChecksum(context.TODO(), selected, remoteName)
+ 		if err != nil {
+-			logging.LogWarnf("get release package [%s] checksum failed: %s", pkgName, err)
++			logging.LogWarnf("get release package [%s] checksum failed: %s", remoteName, err)
+ 			return release, nil
  		}
  	}
--	pkg := "siyuan-" + ver + "-" + suffix
-+	pkg := "siyuan-v" + ver + "-" + suffix
- 
--	b3logURL := "https://release.b3log.org/siyuan/" + pkg
--	liuyunURL := "https://release.liuyun.io/siyuan/" + pkg
--	githubURL := "https://github.com/siyuan-note/siyuan/releases/download/v" + ver + "/" + pkg
--	ghproxyURL := "https://ghfast.top/" + githubURL
-+	// b3logURL := "https://release.b3log.org/siyuan/" + pkg
-+	// liuyunURL := "https://release.liuyun.io/siyuan/" + pkg
-+	githubURL := "https://github.com/golabol/my-siyuan/releases/download/v" + ver + "/" + pkg
-+	// ghproxyURL := "https://ghfast.top/" + githubURL
- 	if util.IsChinaCloud() {
--		downloadPkgURLs = append(downloadPkgURLs, b3logURL)
--		downloadPkgURLs = append(downloadPkgURLs, liuyunURL)
--		downloadPkgURLs = append(downloadPkgURLs, ghproxyURL)
-+		// downloadPkgURLs = append(downloadPkgURLs, b3logURL)
-+		// downloadPkgURLs = append(downloadPkgURLs, liuyunURL)
-+		// downloadPkgURLs = append(downloadPkgURLs, ghproxyURL)
- 		downloadPkgURLs = append(downloadPkgURLs, githubURL)
- 	} else {
--		downloadPkgURLs = append(downloadPkgURLs, b3logURL)
--		downloadPkgURLs = append(downloadPkgURLs, liuyunURL)
-+		// downloadPkgURLs = append(downloadPkgURLs, b3logURL)
-+		// downloadPkgURLs = append(downloadPkgURLs, liuyunURL)
- 		downloadPkgURLs = append(downloadPkgURLs, githubURL)
--		downloadPkgURLs = append(downloadPkgURLs, ghproxyURL)
-+		// downloadPkgURLs = append(downloadPkgURLs, ghproxyURL)
- 	}
- 
- 	checksums := result["checksums"].(map[string]interface{})
 diff --git a/kernel/util/cloud.go b/kernel/util/cloud.go
-index e0d43b13e..7ef37f408 100644
+index be9aa9a167..82543ea8b9 100644
 --- a/kernel/util/cloud.go
 +++ b/kernel/util/cloud.go
-@@ -29,6 +29,10 @@ func GetCloudServer() string {
+@@ -13,6 +13,10 @@ func GetCloudServer() string {
  	return northAmericaServer
  }
  
@@ -92,22 +157,30 @@ index e0d43b13e..7ef37f408 100644
  func GetCloudWebSocketServer() string {
  	if 0 == CurrentCloudRegion {
  		return chinaWebSocketServer
-@@ -81,4 +85,5 @@ const (
+@@ -65,4 +69,5 @@ const (
  
  	BazaarStatServer = "https://bazaar.b3logfile.com" // 集市包统计服务地址，七牛云，全球 CDN
  	BazaarOSSServer  = "https://oss.b3logfile.com"    // 云端对象存储地址，七牛云，仅用于读取集市包，全球 CDN
 +	versionServer  = "https://golabol.github.io/my-siyuan"
  )
 diff --git a/kernel/util/rhy.go b/kernel/util/rhy.go
-index bbb37ac92..cff951ad5 100644
+index 1fe9ca3888..c0fd623bad 100644
 --- a/kernel/util/rhy.go
 +++ b/kernel/util/rhy.go
-@@ -45,7 +45,7 @@ func GetRhyResult(force bool) (map[string]interface{}, error) {
- 	}
+@@ -60,7 +60,7 @@ func GetRhyResult(ctx context.Context, force bool) (map[string]any, error) {
  
+ 	// 并发调用只执行一次实际请求
+ 	v, err, _ := rhyResultFlight.Do("rhyResult", func() (any, error) {
+-		return getRhyResult0(ctx, GetCloudServer())
++		return getRhyResult0(ctx, GetCloudVersionServer())
+ 	})
+ 	if err != nil {
+ 		return nil, err
+@@ -74,6 +74,7 @@ func getRhyResult0(ctx context.Context, serverURL string) (map[string]any, error
+ 	// 响应使用独立对象解析，已发布的缓存只读，刷新不会改写调用方正在使用的结果。
+ 	var result map[string]any
  	request := httpclient.NewCloudRequest30s()
--	resp, err := request.SetSuccessResult(&cachedRhyResult).Get(GetCloudServer() + "/apis/siyuan/version?ver=" + Ver)
-+	resp, err := request.SetSuccessResult(&cachedRhyResult).Get(GetCloudVersionServer() + "/apis/siyuan/version?ver=" + Ver)
++	// Reason: 本地 VIP 补丁——版本信息改从分叉仓库的 Pages 站点获取。
+ 	resp, err := request.SetContext(ctx).SetSuccessResult(&result).Get(serverURL + "/apis/siyuan/version?ver=" + Ver)
  	if err != nil {
  		logging.LogErrorf("get version info failed: %s", err)
- 		return nil, err

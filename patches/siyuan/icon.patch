@@ -1,84 +1,51 @@
 diff --git a/.gitignore b/.gitignore
-index b4718a8ca..3b2e753ef 100644
+index a498b02c84..b4c894cbe7 100644
 --- a/.gitignore
 +++ b/.gitignore
-@@ -39,3 +39,6 @@ yarn.lock
- 
- # Workflows
- **/__pycache__
+@@ -56,3 +56,6 @@ muslbin/
+ /.cache/ocr/
+ /app/stage/ocr/models/
+ /app/stage/ocr/runtime/
 +
 +# Ignore Patches
 +*.patch
-\ No newline at end of file
-diff --git a/app/src/config/appearance.ts b/app/src/config/appearance.ts
-index f36839239..1bf2892ea 100644
---- a/app/src/config/appearance.ts
-+++ b/app/src/config/appearance.ts
-@@ -119,6 +119,35 @@ export const appearance = {
-         ${window.siyuan.languages.showInFolder}
-     </button>
- </div>
-+<div class="b3-label config__item${isBrowser() ? " fn__none" : " fn__flex"}">
-+    <div class="fn__flex-1">
-+        Remote Icon Provider
-+        <div class="b3-label__text">Select remote provider for icon search</div>
-+    </div>
-+    <span class="fn__space"></span>
-+    <select id="remoteIconProvider" class="b3-select fn__flex-center fn__size200">
-+        <option value=""></option>
-+        <option value="iconFinder" ${window.siyuan.config.appearance.remoteIconProvider === 'iconFinder' ? "selected" : ""}>IconFinder</option>
-+        <option value="icon8" ${window.siyuan.config.appearance.remoteIconProvider === 'icon8' ? "selected" : ""}>Icon8</option>
-+        <option value="flatIcon" ${window.siyuan.config.appearance.remoteIconProvider === 'flatIcon' ? "selected" : ""}>FlatIcon</option>
-+    </select>
-+</div>
-+<div class="b3-label config__item${isBrowser() ? " fn__none" : " fn__flex"}">
-+    <div class="fn__block">
-+        IconFinder API Key
-+        <div class="b3-label__text">Your IconFinder.com Api Key</div>
-+        <span class="fn__hr"></span>
-+        <input class="b3-text-field fn__block" id="iconFinderAPIKey"/>
-+    </div>
-+</div>
-+<div class="b3-label config__item${isBrowser() ? " fn__none" : " fn__flex"}">
-+    <div class="fn__block">
-+        FlatIcon API Key
-+        <div class="b3-label__text">Your FlatIcon.com Api Key</div>
-+        <span class="fn__hr"></span>
-+        <input class="b3-text-field fn__block" id="flatIconAPIKey"/>
-+    </div>
-+</div>
- <div class="b3-label fn__flex config__item">
-    <div class="fn__flex-1">
-         ${window.siyuan.languages.resetLayout}
-@@ -184,6 +213,9 @@ export const appearance = {
-             lightThemes: window.siyuan.config.appearance.lightThemes,
-             icons: window.siyuan.config.appearance.icons,
-             lang: (appearance.element.querySelector("#lang") as HTMLSelectElement).value,
-+            remoteIconProvider: (appearance.element.querySelector("#remoteIconProvider") as HTMLSelectElement).value,
-+            iconFinderAPIKey: (appearance.element.querySelector("#iconFinderAPIKey") as HTMLInputElement).value,
-+            flatIconAPIKey: (appearance.element.querySelector("#flatIconAPIKey") as HTMLInputElement).value,
-             closeButtonBehavior: (appearance.element.querySelector("#closeButtonBehavior") as HTMLInputElement).checked ? 1 : 0,
-             hideStatusBar: (appearance.element.querySelector("#hideStatusBar") as HTMLInputElement).checked,
-         }, async response => {
-@@ -252,6 +284,13 @@ export const appearance = {
-                 appearance._send();
+diff --git a/app/src/config/tabs/appearanceTab.ts b/app/src/config/tabs/appearanceTab.ts
+index 2b931f0a79..4c49140528 100644
+--- a/app/src/config/tabs/appearanceTab.ts
++++ b/app/src/config/tabs/appearanceTab.ts
+@@ -880,6 +880,27 @@ const registerAppearanceInterfaceGroup = (tab: SettingTabBuilder) => {
              });
          });
-+        (appearance.element.querySelector("#iconFinderAPIKey") as HTMLInputElement).value = window.siyuan.config.appearance.iconFinderAPIKey;
-+        (appearance.element.querySelector("#flatIconAPIKey") as HTMLInputElement).value = window.siyuan.config.appearance.flatIconAPIKey;
-+        appearance.element.querySelectorAll("input").forEach((item) => {
-+            item.addEventListener("change", () => {
-+                appearance._send();
-+            });
-+        });
-     },
-     onSetAppearance(data: Config.IAppearance) {
-         if (data.lang !== window.siyuan.config.appearance.lang) {
+     }
++    // Reason: 本地 VIP 补丁——远程图标搜索提供方与 API Key 配置。
++    group.select("appearance.remoteIconProvider", {
++        title: "Remote Icon Provider",
++        desc: "Select remote provider for icon search",
++        options: [
++            {value: "", label: ""},
++            {value: "iconFinder", label: "IconFinder"},
++            {value: "icon8", label: "Icon8"},
++            {value: "flatIcon", label: "FlatIcon"},
++        ],
++    });
++    /// #if !BROWSER
++    group.text("appearance.iconFinderAPIKey", {
++        title: "IconFinder API Key",
++        desc: "Your IconFinder.com Api Key",
++    });
++    group.text("appearance.flatIconAPIKey", {
++        title: "FlatIcon API Key",
++        desc: "Your FlatIcon.com Api Key",
++    });
++    /// #endif
+     group.stack({
+         key: "codeBlockTheme",
+         keywords: [
 diff --git a/app/src/constants.ts b/app/src/constants.ts
-index 5fe29ffaf..7b63ebd7a 100644
+index 91d8890238..56f786a7c0 100644
 --- a/app/src/constants.ts
 +++ b/app/src/constants.ts
-@@ -601,7 +601,7 @@ export abstract class Constants {
+@@ -807,7 +807,7 @@ export abstract class Constants {
              data: [
                  [{
                      type: "file",
@@ -88,416 +55,200 @@ index 5fe29ffaf..7b63ebd7a 100644
                      icon: "iconFiles",
                      hotkeyLangId: "fileTree",
 diff --git a/app/src/emoji/index.ts b/app/src/emoji/index.ts
-index df3f8baf7..56b4e80c5 100644
+index 409d268f50..79f2b2b189 100644
 --- a/app/src/emoji/index.ts
 +++ b/app/src/emoji/index.ts
-@@ -1,5 +1,5 @@
+@@ -5,7 +5,7 @@ import {parseColor} from "../colorPicker/model";
+ import {updateNotebookBreadcrumbIcon} from "../protyle/breadcrumb/iconRefresh";
+ import {config as configApi} from "../config/util/configApi";
  import {getRandom, isMobile} from "../util/functions";
 -import {fetchPost} from "../util/fetch";
 +import {fetchPost, fetchSyncPost} from "../util/fetch";
+ import {ContractFormData} from "../util/contractFormData";
  import {Constants} from "../constants";
- import {Files} from "../layout/dock/Files";
- /// #if !MOBILE
-@@ -12,6 +12,22 @@ import {setPosition} from "../util/setPosition";
- import {setStorageVal} from "../protyle/util/compatibility";
- import * as dayjs from "dayjs";
- 
-+// Add debounce utility
-+function debounce<T extends (...args: any[]) => any>(
-+  func: T,
-+  wait: number
-+): (...args: Parameters<T>) => void {
-+  let timeout: number;
-+  return function executedFunction(...args: Parameters<T>) {
-+    const later = () => {
-+      clearTimeout(timeout);
-+      func(...args);
-+    };
-+    clearTimeout(timeout);
-+    timeout = setTimeout(later, wait);
-+  };
-+}
-+
- export const getRandomEmoji = () => {
-     const emojis = window.siyuan.emojis[getRandom(0, window.siyuan.emojis.length - 1)];
-     if (typeof emojis.items[getRandom(0, emojis.items.length - 1)] === "undefined") {
-@@ -31,7 +47,7 @@ export const unicode2Emoji = (unicode: string, className = "", needSpan = false,
-         emoji = `<img class="${className}" ${lazy ? "data-" : ""}src="/emojis/${unicode}"/>`;
-     } else {
-         try {
--            unicode.split("-").forEach(item => {
-+            (unicode || "").split("-").forEach(item => {
-                 if (item.length < 5) {
-                     emoji += String.fromCodePoint(parseInt("0" + item, 16));
-                 } else {
-@@ -85,7 +101,7 @@ export const lazyLoadEmojiImg = (element: Element) => {
-     });
+ import {getAllEditor, getAllModels} from "../layout/getAll";
+@@ -45,16 +45,18 @@ ${unicode2Emoji(unicode, "", false, lazy)}</button>`;
+ const isEmojiMatched = (emoji: IEmojiItem, key: string) => {
+     const lowerKey = key.toLowerCase();
+     return unicode2Emoji(emoji.unicode) === key ||
+-        emoji.keywords.toLowerCase().includes(lowerKey) ||
+-        emoji.description.toLowerCase().includes(lowerKey) ||
+-        emoji.description_zh_cn.toLowerCase().includes(lowerKey) ||
+-        emoji.description_ja_jp.toLowerCase().includes(lowerKey);
++        (emoji.keywords || "").toLowerCase().includes(lowerKey) ||
++        (emoji.description || "").toLowerCase().includes(lowerKey) ||
++        (emoji.description_zh_cn || "").toLowerCase().includes(lowerKey) ||
++        (emoji.description_ja_jp || "").toLowerCase().includes(lowerKey);
  };
  
--export const filterEmoji = (key = "", max?: number) => {
-+export const filterEmoji = async (key = "", max?: number, triggered_by: "slash_hint" | "doc_notebook" = "doc_notebook") => {
-     let html = "";
-     const recentEmojis: IEmojiItem[] = [];
-     if (key) {
-@@ -94,6 +110,9 @@ export const filterEmoji = (key = "", max?: number) => {
-     let maxCount = 0;
-     let keyHTML = "";
-     const customStore: IEmojiItem[] = [];
-+    let externalIconsContent = "";
-+
-+    // Process local emojis
-     window.siyuan.emojis.forEach((category, index) => {
-         if (!key) {
-             html += `<div class="emojis__title" data-type="${index + 1}">${getEmojiTitle(index)}</div><div style="min-height:${index === 0 ? "30px" : "300px"}" class="emojis__content"${index > 1 ? ' data-index="' + index + '"' : ""}>`;
-@@ -102,40 +121,40 @@ export const filterEmoji = (key = "", max?: number) => {
-             html += `<div style="margin-left: 4px">${window.siyuan.languages.setEmojiTip}</div>`;
-         }
+ type TEmojiPanelOptions = {
+     targetID?: string,
+     hideDynamic?: boolean,
+     hideCustom?: boolean,
++    // Reason: 本地 VIP 补丁——斜杠提示等轻量场景可关闭远程图标搜索。
++    remoteIcons?: boolean,
+ };
  
--        category.items.forEach(emoji => {
-+        (category.items || []).forEach((emoji: IEmojiItem) => {
-             if (key) {
--                if (window.siyuan.config.editor.emoji.includes(emoji.unicode) &&
--                    (unicode2Emoji(emoji.unicode) === key ||
--                        emoji.keywords.toLowerCase().indexOf(key.toLowerCase()) > -1 ||
--                        emoji.description.toLowerCase().indexOf(key.toLowerCase()) > -1 ||
--                        emoji.description_zh_cn.toLowerCase().indexOf(key.toLowerCase()) > -1 ||
--                        emoji.description_ja_jp.toLowerCase().indexOf(key.toLowerCase()) > -1)
-+                if ((window.siyuan.config.editor.emoji || []).includes(emoji.unicode || '') &&
-+                    (unicode2Emoji(emoji.unicode || '') === key ||
-+                        (emoji.keywords || '').toLowerCase().indexOf(key.toLowerCase()) > -1 ||
-+                        (emoji.description || '').toLowerCase().indexOf(key.toLowerCase()) > -1 ||
-+                        (emoji.description_zh_cn || '').toLowerCase().indexOf(key.toLowerCase()) > -1 ||
-+                        (emoji.description_ja_jp || '').toLowerCase().indexOf(key.toLowerCase()) > -1)
-                 ) {
-                     recentEmojis.push(emoji);
-                 }
-                 if (max && maxCount > max) {
-                     return;
-                 }
--                if (unicode2Emoji(emoji.unicode) === key ||
--                    emoji.keywords.toLowerCase().indexOf(key.toLowerCase()) > -1 ||
--                    emoji.description.toLowerCase().indexOf(key.toLowerCase()) > -1 ||
--                    emoji.description_zh_cn.toLowerCase().indexOf(key.toLowerCase()) > -1 ||
--                    emoji.description_ja_jp.toLowerCase().indexOf(key.toLowerCase()) > -1) {
-+                if (unicode2Emoji(emoji.unicode || '') === key ||
-+                    (emoji.keywords || '').toLowerCase().indexOf(key.toLowerCase()) > -1 ||
-+                    (emoji.description || '').toLowerCase().indexOf(key.toLowerCase()) > -1 ||
-+                    (emoji.description_zh_cn || '').toLowerCase().indexOf(key.toLowerCase()) > -1 ||
-+                    (emoji.description_ja_jp || '').toLowerCase().indexOf(key.toLowerCase()) > -1) {
-                     if (category.id === "custom") {
-                         customStore.push(emoji);
-                     } else {
--                        keyHTML += `<button data-unicode="${emoji.unicode}" class="emojis__item ariaLabel" aria-label="${getEmojiDesc(emoji)}">
--${unicode2Emoji(emoji.unicode, undefined, false, true)}</button>`;
-+                        keyHTML += `<button data-unicode="${emoji.unicode || ''}" class="emojis__item ariaLabel" aria-label="${getEmojiDesc(emoji)}">
-+${unicode2Emoji(emoji.unicode || '', undefined, false, true)}</button>`;
-                     }
-                     maxCount++;
-                 }
-             } else {
--                if (window.siyuan.config.editor.emoji.includes(emoji.unicode)) {
-+                if ((window.siyuan.config.editor.emoji || []).includes(emoji.unicode || '')) {
-                     recentEmojis.push(emoji);
-                 }
-                 if (index < 2) {
--                    html += `<button data-unicode="${emoji.unicode}" class="emojis__item ariaLabel" aria-label="${getEmojiDesc(emoji)}">
--${unicode2Emoji(emoji.unicode, undefined, false, true)}</button>`;
-+                    html += `<button data-unicode="${emoji.unicode || ''}" class="emojis__item ariaLabel" aria-label="${getEmojiDesc(emoji)}">
-+${unicode2Emoji(emoji.unicode || '', undefined, false, true)}</button>`;
-                 }
-             }
-         });
-@@ -143,35 +162,141 @@ ${unicode2Emoji(emoji.unicode, undefined, false, true)}</button>`;
-             html += "</div>";
-         }
-     });
+ const emojiCategoryIcons: Record<string, string> = {
+@@ -134,6 +136,41 @@ const genEmojiSearchHTML = (key: string, max: number | undefined, options: TEmoj
+         (resultHTML ? genEmojiSection(window.siyuan.languages.emoji, resultHTML) : "");
+ };
+ 
++// Reason: 本地 VIP 补丁——远程图标搜索结果以 emojis__section 追加到搜索面板底部。
++const genExternalIconButton = (icon: IEmojiItem) => {
++    const urls = extractUrlsFromKeywords(icon.keywords || "");
++    if (!urls?.previewUrl) {
++        return "";
++    }
++    const unicode = escapeAttr(icon.unicode || "");
++    const downloadUrl = escapeAttr(urls.downloadUrl || "");
++    const label = escapeAttr(escapeHtml(getEmojiDesc(icon)));
++    const previewUrl = escapeAttr(escapeHtml(urls.previewUrl));
++    return `<button data-unicode="${unicode}" data-download-url="${downloadUrl}" class="emojis__item ariaLabel" aria-label="${label}"><img src="${previewUrl}" loading="lazy"/></button>`;
++};
 +
-+    // Process custom emojis
-     if (key) {
-         customStore.sort((a, b) => {
--            const aKeywords = a.keywords.split("/");
--            const bKeywords = b.keywords.split("/");
-+            const aKeywords = (a.keywords || "").split("/");
-+            const bKeywords = (b.keywords || "").split("/");
-             if (aKeywords[aKeywords.length - 1].toLowerCase().indexOf(key.toLowerCase()) < bKeywords[bKeywords.length - 1].toLowerCase().indexOf(key.toLowerCase())) {
-                 return -1;
-             }
-             return 0;
-         }).sort((a, b) => {
--            const aKeywords = a.keywords.split("/");
--            const bKeywords = b.keywords.split("/");
-+            const aKeywords = (a.keywords || "").split("/");
-+            const bKeywords = (b.keywords || "").split("/");
-             if (aKeywords[aKeywords.length - 1].toLowerCase().indexOf(key.toLowerCase()) === bKeywords[bKeywords.length - 1].toLowerCase().indexOf(key.toLowerCase()) && aKeywords[aKeywords.length - 1].length < bKeywords[bKeywords.length - 1].length) {
-                 return -1;
-             }
-             return 0;
-         }).forEach(item => {
-             html += `<button data-unicode="${item.unicode}" class="emojis__item ariaLabel" aria-label="${getEmojiDesc(item)}">
--${unicode2Emoji(item.unicode, undefined, false, true)}</button>`;
-+${unicode2Emoji(item.unicode || '', undefined, false, true)}</button>`;
-         });
-         html = html + keyHTML + "</div>";
-     }
++const genExternalIconsSectionHTML = async (key: string, max?: number): Promise<string> => {
++    const provider = window.siyuan.config.appearance.remoteIconProvider;
++    if (!provider || key.length <= 2) {
++        return "";
++    }
++    let externalIcons: IEmojiItem[] = [];
++    if (provider === "iconFinder" &&
++        window.siyuan.config.appearance.iconFinderAPIKey?.trim()) {
++        externalIcons = await searchIconFinder(key, max || 50);
++    } else if (provider === "flatIcon" &&
++        window.siyuan.config.appearance.flatIconAPIKey?.trim()) {
++        externalIcons = await searchFlatIcon(key, max || 50);
++    } else if (provider === "icon8") {
++        externalIcons = await searchIcon8(key, max || 50);
++    }
++    const content = externalIcons.map(genExternalIconButton).join("");
++    if (!content) {
++        return "";
++    }
++    return genEmojiSection(`External Icons (${provider})`, content);
++};
 +
-+    if (key && triggered_by !== "slash_hint") {
-+        // Check for API key and search string before attempting external search
-+        if (window.siyuan.config.appearance.remoteIconProvider !== "") {
-+            if (window.siyuan.config.appearance.remoteIconProvider === "iconFinder") {
-+                if (key && key.length > 2 && window.siyuan.config.appearance.iconFinderAPIKey && window.siyuan.config.appearance.iconFinderAPIKey.trim() !== "") {
-+                    try {
-+                        const externalIcons = await searchIconFinder(key, max || 50);
-+
-+                        if (externalIcons.length > 0) {
-+                            externalIconsContent += `<div class="emojis__title fn__block">External Icons (${window.siyuan.config.appearance.remoteIconProvider})</div><div class="emojis__content">`;
-+                            externalIconsContent += '<div class="fn__hr"></div>';
-+
-+                            externalIcons.forEach((icon) => {
-+                                const urls = extractUrlsFromKeywords(icon.keywords || "");
-+                                if (urls && urls.previewUrl) {
-+                                    externalIconsContent += `<button 
-+                  data-unicode="${icon.unicode || ''}"
-+                  data-download-url="${urls.downloadUrl || ''}"
-+                  class="emojis__item ariaLabel" 
-+                  onmouseover="this.style.border='0.5px solid var(--b3-theme-on-background)'"
-+                  onmouseout="this.style.border='none'"
-+                  aria-label="${getEmojiDesc(icon)}">
-+                  <img src="${urls.previewUrl}"/>
-+                </button>`;
-+                                }
-+                            });
-+
-+                            externalIconsContent += "</div>";
-+                        }
-+                    } catch (error) {
-+                        console.error("Error fetching external icons:", error);
-+                    }
-+                }
-+            } else if (window.siyuan.config.appearance.remoteIconProvider === "flatIcon") {
-+                if (key && key.length > 2 && window.siyuan.config.appearance.flatIconAPIKey && window.siyuan.config.appearance.flatIconAPIKey.trim() !== "") {
-+                    try {
-+                        const externalIcons = await searchFlatIcon(key, max || 50);
-+
-+                        if (externalIcons.length > 0) {
-+                            externalIconsContent += `<div class="emojis__title fn__block">External Icons (${window.siyuan.config.appearance.remoteIconProvider})</div><div class="emojis__content">`;
-+                            externalIconsContent += '<div class="fn__hr"></div>';
-+
-+                            externalIcons.forEach((icon) => {
-+                                const urls = extractUrlsFromKeywords(icon.keywords || "");
-+                                if (urls) {
-+                                    externalIconsContent += `<button 
-+                  data-unicode="${icon.unicode || ''}"
-+                  data-download-url="${urls.downloadUrl || ''}"
-+                  class="emojis__item ariaLabel" 
-+                  onmouseover="this.style.border='0.5px solid var(--b3-theme-on-background)'"
-+                  onmouseout="this.style.border='none'"
-+                  aria-label="${getEmojiDesc(icon)}">
-+                  <img src="${urls.previewUrl}"/>
-+                </button>`;
-+                                }
-+                            });
-+
-+                            externalIconsContent += "</div>";
-+                        }
-+                    } catch (error) {
-+                        console.error("Error fetching external icons:", error);
-+                    }
-+                }
-+            } else if (window.siyuan.config.appearance.remoteIconProvider === "icon8") {
-+                // if (
-+                //   key &&
-+                //   key.length > 2 &&
-+                //   window.siyuan.config.appearance.icon8APIKey &&
-+                //   window.siyuan.config.appearance.icon8APIKey.trim() !== ""
-+                // ) {
-+                // }
-+                try {
-+                    const externalIcons = await searchIcon8(key, max || 50);
-+
-+                    if (externalIcons.length > 0) {
-+                        externalIconsContent += `<div class="emojis__title fn__block">External Icons (${window.siyuan.config.appearance.remoteIconProvider})</div><div class="emojis__content">`;
-+                        externalIconsContent += '<div class="fn__hr"></div>';
-+
-+                        externalIcons.forEach((icon) => {
-+                            const urls = extractUrlsFromKeywords(icon.keywords || "");
-+                            if (urls) {
-+                                externalIconsContent += `<button 
-+                data-unicode="${icon.unicode || ''}"
-+                data-download-url="${urls.downloadUrl || ''}"
-+                class="emojis__item ariaLabel" 
-+                onmouseover="this.style.border='0.5px solid var(--b3-theme-on-background)'"
-+                onmouseout="this.style.border='none'"
-+                aria-label="${getEmojiDesc(icon)}">
-+                <img src="${urls.previewUrl}"/>
-+              </button>`;
-+                            }
-+                        });
-+
-+                        externalIconsContent += "</div>";
-+                    }
-+                } catch (error) {
-+                    console.error("Error fetching external icons:", error);
-+                }
-+            }
-+        }
-+        html += externalIconsContent;
+ export const genEmojiCategoryButtons = (hideCustom = false) => {
+     const categories = [{
+         id: "recent",
+@@ -178,6 +215,8 @@ export class EmojiPanelController {
+     private virtualItems = new Map<string, IEmojiItem[]>();
+     private virtualQueue = new Map<HTMLElement, boolean>();
+     private visibleChunks = new Set<HTMLElement>();
++    private externalSearchTimer = 0;
++    private externalSearchSeq = 0;
+ 
+     constructor(private panelElement: HTMLElement, private typeElement: HTMLElement, private options: TEmojiPanelOptions) {
+         this.panelElement.addEventListener("scroll", this.handleScroll, {passive: true});
+@@ -274,6 +313,38 @@ export class EmojiPanelController {
+         this.typeElement.classList.add("fn__none");
+         this.observeImages(this.panelElement);
+         this.selectFirst();
++        this.renderExternalIcons(key, max);
 +    }
 +
-     let recentHTML = "";
-     if (recentEmojis.length > 0) {
-         recentHTML = `<div class="emojis__title" data-type="0">${window.siyuan.languages.recentEmoji}</div><div class="emojis__content">`;
--        window.siyuan.config.editor.emoji.forEach(emojiUnicode => {
-+        (window.siyuan.config.editor.emoji || []).forEach(emojiUnicode => {
-             const emoji = recentEmojis.filter((item) => item.unicode === emojiUnicode);
-             if (emoji[0]) {
--                recentHTML += `<button data-unicode="${emoji[0].unicode}" class="emojis__item ariaLabel" aria-label="${getEmojiDesc(emoji[0])}">
--${unicode2Emoji(emoji[0].unicode, undefined, false, true)}
-+                recentHTML += `<button data-unicode="${emoji[0].unicode || ''}" class="emojis__item ariaLabel" aria-label="${getEmojiDesc(emoji[0])}">
-+${unicode2Emoji(emoji[0].unicode || '', undefined, false, true)}
- </button>`;
-             }
-         });
-@@ -229,7 +354,7 @@ const renderEmojiContent = (previousIndex: string, previousContentElement: Eleme
-     previousContentElement.removeAttribute("style");
- };
- 
--export const openEmojiPanel = (id: string, type: "doc" | "notebook" | "av", position: IPosition, callback?: (emoji: string) => void, dynamicImgElement?: HTMLElement) => {
-+export const openEmojiPanel = async (id: string, type: "doc" | "notebook" | "av", position: IPosition, callback?: (emoji: string) => void, dynamicImgElement?: HTMLElement) => {
-     if (type !== "av") {
-         window.siyuan.menus.menu.remove();
-     } else {
-@@ -258,6 +383,7 @@ export const openEmojiPanel = (id: string, type: "doc" | "notebook" | "av", posi
-         dynamicCurrentObj.content = dynamicCurrentUrl.get("content") || "SiYuan";
++    // Reason: 本地 VIP 补丁——远程图标搜索是异步的，防抖后追加到搜索结果底部；序号保证过期结果被丢弃。
++    private renderExternalIcons(key: string, max?: number) {
++        if (this.externalSearchTimer) {
++            clearTimeout(this.externalSearchTimer);
++        }
++        const seq = ++this.externalSearchSeq;
++        this.externalSearchTimer = window.setTimeout(() => {
++            this.externalSearchTimer = 0;
++            void this.appendExternalIcons(key, max, seq);
++        }, 300);
++    }
++
++    private async appendExternalIcons(key: string, max: number | undefined, seq: number) {
++        if (this.options.remoteIcons === false) {
++            return;
++        }
++        let section = "";
++        try {
++            section = await genExternalIconsSectionHTML(key, max);
++        } catch (error) {
++            console.error("Error fetching external icons:", error);
++            return;
++        }
++        if (!section || seq !== this.externalSearchSeq || !this.searchMode || !this.active) {
++            return;
++        }
++        this.panelElement.insertAdjacentHTML("beforeend", section);
++        this.panelElement.querySelectorAll(".emojis__section:last-child img[data-src]").forEach((item) =>
++            this.imageObserver?.observe(item));
      }
  
-+    const initialEmojis = await filterEmoji();
-     const dialog = new Dialog({
-         disableAnimation: true,
-         transparent: true,
-@@ -285,7 +411,7 @@ export const openEmojiPanel = (id: string, type: "doc" | "notebook" | "av", posi
-                 <span class="block__icon block__icon--show fn__flex-center ariaLabel" data-action="random" aria-label="${window.siyuan.languages.random}"><svg><use xlink:href="#iconRefresh"></use></svg></span>
-                 <span class="fn__space"></span>
-             </div>
--            <div class="emojis__panel">${filterEmoji()}</div>
-+            <div class="emojis__panel">${initialEmojis}</div>
-             <div class="fn__flex">
-                 ${[
-             ["2b50", window.siyuan.languages.recentEmoji],
-@@ -382,25 +508,33 @@ export const openEmojiPanel = (id: string, type: "doc" | "notebook" | "av", posi
-     dialog.element.querySelector(".emojis__item").classList.add("emojis__item--current");
-     const emojiSearchInputElement = dialog.element.querySelector('[data-type="tab-emoji"] .b3-text-field') as HTMLInputElement;
-     const emojisContentElement = dialog.element.querySelector(".emojis__panel");
--    emojiSearchInputElement.addEventListener("compositionend", () => {
--        emojisContentElement.innerHTML = filterEmoji(emojiSearchInputElement.value);
--        if (emojiSearchInputElement.value) {
-+
-+    // Modify the input event handler in openEmojiPanel to use debounce
-+    const handleEmojiSearch = debounce(async (value: string) => {
-+        emojisContentElement.innerHTML = await filterEmoji(value);
-+        if (value) {
-             emojisContentElement.nextElementSibling.classList.add("fn__none");
-         } else {
-             emojisContentElement.nextElementSibling.classList.remove("fn__none");
-         }
-         emojisContentElement.scrollTop = 0;
-         dialog.element.querySelector(".emojis__item")?.classList.add("emojis__item--current");
--        if (emojiSearchInputElement.value === "") {
-+        if (value === "") {
-             lazyLoadEmoji(dialog.element);
-         }
-         lazyLoadEmojiImg(dialog.element);
--    });
--    emojiSearchInputElement.addEventListener("input", (event: InputEvent) => {
-+    }, 1000); // 1000ms debounce delay
-+
-+    // Update the input event listener
-+    emojiSearchInputElement.addEventListener("input", async (event: InputEvent) => {
-         if (event.isComposing) {
-             return;
-         }
--        emojisContentElement.innerHTML = filterEmoji(emojiSearchInputElement.value);
-+        handleEmojiSearch(emojiSearchInputElement.value);
-+    });
-+
-+    emojiSearchInputElement.addEventListener("compositionend", async () => {
-+        emojisContentElement.innerHTML = await filterEmoji(emojiSearchInputElement.value);
-         if (emojiSearchInputElement.value) {
-             emojisContentElement.nextElementSibling.classList.add("fn__none");
-         } else {
-@@ -413,7 +547,7 @@ export const openEmojiPanel = (id: string, type: "doc" | "notebook" | "av", posi
-         }
-         lazyLoadEmojiImg(dialog.element);
-     });
--    emojiSearchInputElement.addEventListener("keydown", (event: KeyboardEvent) => {
-+    emojiSearchInputElement.addEventListener("keydown", async (event: KeyboardEvent) => {
-         if (event.isComposing) {
-             return;
-         }
-@@ -425,7 +559,23 @@ export const openEmojiPanel = (id: string, type: "doc" | "notebook" | "av", posi
+     public loadMoreEmojis(direction: "previous" | "next" = "next") {
+@@ -305,6 +376,11 @@ export class EmojiPanelController {
+ 
+     public deactivate() {
+         this.active = false;
++        this.externalSearchSeq++;
++        if (this.externalSearchTimer) {
++            clearTimeout(this.externalSearchTimer);
++            this.externalSearchTimer = 0;
++        }
+         this.disconnectObservers();
+         this.resizeObserver.disconnect();
+     }
+@@ -1359,7 +1435,17 @@ export const openEmojiPanel = (
              return;
          }
          if (event.key === "Enter") {
--            const unicode = currentElement.getAttribute("data-unicode");
-+            let unicode = currentElement.getAttribute("data-unicode");
-+
-+            // Handle external/remote icons
-+            if (unicode.startsWith("external-")) {
-+                const downloadUrl = currentElement.getAttribute("data-download-url");
-+                try {
-+                    const iconId = unicode.replace("external-", "");
-+                    const assetPath = await downloadAndStoreIcon(downloadUrl, iconId);
-+                    if (assetPath) {
-+                        unicode = assetPath.replace("emojis/", "").replace(/^\//, "");
+-            applyLinkIcon(currentElement.getAttribute("data-unicode"));
++            const selectedUnicode = currentElement.getAttribute("data-unicode") || "";
++            if (selectedUnicode.startsWith("external-")) {
++                // Reason: 本地 VIP 补丁——外部图标需先下载到本地资源目录再应用。
++                void resolveExternalEmojiIcon(currentElement).then(unicode => {
++                    if (unicode) {
++                        applyLinkIcon(unicode);
 +                    }
-+                    // unicode = assetPath; // emojis/external/external-653276-20250508012313-7g2kc0m.png
-+                } catch (error) {
-+                    console.error("Failed to process external icon:", error);
-+                }
++                });
++            } else {
++                applyLinkIcon(selectedUnicode);
 +            }
-+
-             if (type === "notebook") {
-                 fetchPost("/api/notebook/setNotebookIcon", {
-                     notebook: id,
-@@ -531,7 +681,7 @@ export const openEmojiPanel = (id: string, type: "doc" | "notebook" | "av", posi
-     lazyLoadEmoji(dialog.element);
-     lazyLoadEmojiImg(dialog.element);
+             event.preventDefault();
+             event.stopPropagation();
+             return;
+@@ -1380,7 +1466,7 @@ export const openEmojiPanel = (
+         linkIconElement.focus();
+     }
      // 不能使用 getEventName 否则 https://github.com/siyuan-note/siyuan/issues/5472
 -    dialog.element.addEventListener("click", (event) => {
 +    dialog.element.addEventListener("click", async (event) => {
          let target = event.target as HTMLElement;
          while (target && target !== dialog.element) {
              if (target.classList.contains("emojis__type")) {
-@@ -575,6 +725,21 @@ export const openEmojiPanel = (id: string, type: "doc" | "notebook" | "av", posi
+@@ -1457,7 +1543,16 @@ export const openEmojiPanel = (
+             } else if (target.classList.contains("emojis__item") || target.getAttribute("data-action") === "random" || target.classList.contains("emoji__dynamic-item")) {
                  let unicode = "";
                  if (target.classList.contains("emojis__item")) {
-                     unicode = target.getAttribute("data-unicode");
-+                    // Handle external/remote icons
-+                    if (unicode !== null && unicode.startsWith("external-")) {
-+                        const downloadUrl = target.getAttribute("data-download-url");
-+                        try {
-+                            const iconId = unicode.replace("external-", "");
-+                            const assetPath = await downloadAndStoreIcon(downloadUrl, iconId);
-+                            if (assetPath) {
-+                                unicode = assetPath.replace("emojis/", "").replace(/^\//, "");
-+                            }
-+                            // unicode = assetPath; // emojis/external/external-653276-20250508012313-7g2kc0m.png
-+                        } catch (error) {
-+                            console.error("Failed to process external icon:", error);
+-                    unicode = target.getAttribute("data-unicode");
++                    unicode = target.getAttribute("data-unicode") || "";
++                    if (unicode.startsWith("external-")) {
++                        // Reason: 本地 VIP 补丁——外部图标需先下载到本地资源目录再应用。
++                        unicode = await resolveExternalEmojiIcon(target);
++                        if (!unicode) {
++                            event.preventDefault();
++                            event.stopPropagation();
 +                            break;
 +                        }
 +                    }
                      dialog.destroy();
                  } else if (target.classList.contains("emoji__dynamic-item")) {
-                     unicode = target.getAttribute("src");
-@@ -757,3 +922,320 @@ export const reloadEmoji = () => {
-         });
+                     if (dynamicColorPending || !dynamicDateElement.checkValidity()) {
+@@ -1707,3 +1802,302 @@ export const reloadEmoji = (callback?: () => void) => {
+         callback?.();
      });
  };
++
++// ===== 本地 VIP 补丁：远程图标搜索（IconFinder / Icon8 / FlatIcon） =====
 +
 +export const searchIconFinder = async (query: string, maxResults: number = 20): Promise<IEmojiItem[]> => {
 +    try {
 +        const ICONFINDER_API_KEY = window.siyuan.config.appearance.iconFinderAPIKey;
-+        if (!ICONFINDER_API_KEY || ICONFINDER_API_KEY.trim() === "") { // Added explicit check
++        if (!ICONFINDER_API_KEY || ICONFINDER_API_KEY.trim() === "") {
 +            console.warn("IconFinder API Key is not configured.");
 +            return [];
 +        }
@@ -512,22 +263,20 @@ index df3f8baf7..56b4e80c5 100644
 +        }
 +
 +        const data: IIconFinderResponse = await response.json();
-+        // Defensive check: ensure data.icons exists and is an array
-+        const nonPremiumIcons = (data.icons || []).filter((icon) => !icon?.is_premium); // Added check for icon existence and is_premium
++        const nonPremiumIcons = (data.icons || []).filter((icon) => !icon?.is_premium);
 +
 +        const transformedIcons = nonPremiumIcons.map((icon): IEmojiItem => {
-+            // Defensive check: Ensure icon.tags exists and is an array
-+            const tags = Array.isArray(icon?.tags) ? icon.tags : []; // Added icon?.
++            const tags = Array.isArray(icon?.tags) ? icon.tags : [];
 +            const joinedTags = tags.join(", ");
 +            const joinedKeywords = tags.join(" ");
 +
-+            const urls = getIconUrls(icon); // getIconUrls is now more robust
-+            const downloadUrl = urls?.downloadUrl || ""; // Defensive read
-+            const previewUrl = urls?.previewUrl || "";   // Defensive read
++            const urls = getIconUrls(icon);
++            const downloadUrl = urls?.downloadUrl || "";
++            const previewUrl = urls?.previewUrl || "";
 +            const urlData = `${downloadUrl}|${previewUrl}`;
 +
 +            return {
-+                unicode: `external-${icon?.icon_id || Array(12).fill('').map(() => (Math.random() * 36).toString(36)[Math.floor(Math.random() * 36)]).join('')}`, // Fallback for icon_id
++                unicode: `external-${icon?.icon_id || Array(12).fill("").map(() => (Math.random() * 36).toString(36)[Math.floor(Math.random() * 36)]).join("")}`,
 +                description: joinedTags,
 +                description_zh_cn: joinedTags,
 +                description_ja_jp: joinedTags,
@@ -552,24 +301,22 @@ index df3f8baf7..56b4e80c5 100644
 +
 +        const data: IIcon8Response = await response.json();
 +
-+        // Filter non-premium icons (defensive access to data.icons)
-+        const nonPremiumIcons = (data.icons || []).filter((icon) => { // Added data.icons || []
-+            if (icon && "free" in icon && icon.free !== null) { // Added icon check
++        const nonPremiumIcons = (data.icons || []).filter((icon) => {
++            if (icon && "free" in icon && icon.free !== null) {
 +                return icon.free === true;
 +            } else {
-+                return true; // Assume free if 'free' property is missing or unexpected
++                return true;
 +            }
 +        });
 +
 +        const icons = nonPremiumIcons.map((icon): IEmojiItem => {
-+            const urls = getIconUrls(icon); // getIconUrls handles icon.name.toLowerCase() defensively
-+            const downloadUrl = urls?.downloadUrl || ""; // Defensive read
-+            const previewUrl = urls?.previewUrl || "";   // Defensive read
++            const urls = getIconUrls(icon);
++            const downloadUrl = urls?.downloadUrl || "";
++            const previewUrl = urls?.previewUrl || "";
 +            const urlData = `${downloadUrl}|${previewUrl}`;
 +
-+            // Defensive check for icon.name and icon.id
 +            const iconName = icon?.name || "";
-+            const iconId = icon?.id || Array(12).fill('').map(() => (Math.random() * 36).toString(36)[Math.floor(Math.random() * 36)]).join(''); // Fallback for icon.id
++            const iconId = icon?.id || Array(12).fill("").map(() => (Math.random() * 36).toString(36)[Math.floor(Math.random() * 36)]).join("");
 +
 +            return {
 +                unicode: `external-${iconId}`,
@@ -589,11 +336,10 @@ index df3f8baf7..56b4e80c5 100644
 +const searchFlatIcon = async (query: string, maxResults: number = 20): Promise<IEmojiItem[]> => {
 +    try {
 +        const FLAT_ICON_API_KEY = window.siyuan.config.appearance.flatIconAPIKey;
-+        if (!FLAT_ICON_API_KEY || FLAT_ICON_API_KEY.trim() === "") { // Added explicit check
++        if (!FLAT_ICON_API_KEY || FLAT_ICON_API_KEY.trim() === "") {
 +            console.warn("FlatIcon API Key is not configured.");
 +            return [];
 +        }
-+        // thumbnail_size
 +        const response = await fetch(`https://api.freepik.com/v1/icons?term=${encodeURIComponent(query)}`, {
 +            headers: {
 +                "x-freepik-api-key": `${FLAT_ICON_API_KEY}`,
@@ -606,16 +352,14 @@ index df3f8baf7..56b4e80c5 100644
 +
 +        const data: IFlatIconResponse = await response.json();
 +
-+        // Defensive check for data.data
-+        return (data.data || []).map((icon): IEmojiItem => { // Added data.data || []
++        return (data.data || []).map((icon): IEmojiItem => {
 +            const urls = getIconUrls(icon);
-+            const downloadUrl = urls?.downloadUrl || ""; // Defensive read
-+            const previewUrl = urls?.previewUrl || "";   // Defensive read
++            const downloadUrl = urls?.downloadUrl || "";
++            const previewUrl = urls?.previewUrl || "";
 +            const urlData = `${downloadUrl}|${previewUrl}`;
 +
-+            // Defensive check for icon.name and icon.id
 +            const iconName = icon?.name || "";
-+            const iconId = icon?.id || Array(12).fill('').map(() => (Math.random() * 36).toString(36)[Math.floor(Math.random() * 36)]).join(''); // Fallback for icon.id
++            const iconId = icon?.id || Array(12).fill("").map(() => (Math.random() * 36).toString(36)[Math.floor(Math.random() * 36)]).join("");
 +
 +            return {
 +                unicode: `external-${iconId}`,
@@ -632,24 +376,21 @@ index df3f8baf7..56b4e80c5 100644
 +};
 +
 +function extractUrlsFromKeywords(keywords: string): { downloadUrl: string; previewUrl: string } | null {
-+    // Ensure keywords is a string before calling match
-+    const urlMatch = (keywords || '').match(/__url__(.*?)\|(.*?)(?:\s|$)/); // Added (keywords || '')
++    const urlMatch = (keywords || "").match(/__url__(.*?)\|(.*?)(?:\s|$)/);
 +    if (urlMatch) {
 +        return {
-+            downloadUrl: urlMatch[1] || "", // Ensure returned strings are not undefined
-+            previewUrl: urlMatch[2] || "",  // Ensure returned strings are not undefined
++            downloadUrl: urlMatch[1] || "",
++            previewUrl: urlMatch[2] || "",
 +        };
 +    }
 +    return null;
 +}
 +
-+export const downloadAndStoreIcon = async (iconUrl: string, iconId: string): Promise<string> | null => {
++export const downloadAndStoreIcon = async (iconUrl: string, iconId: string): Promise<string | null> => {
 +    try {
 +        const assetPath = `/data/emojis/external/external-${iconId}.png`;
 +
-+        // Check if already exists first
 +        try {
-+            // Defensive check before fetchSyncPost for path
 +            if (!assetPath) {
 +                throw new Error("Asset path is undefined or empty.");
 +            }
@@ -657,18 +398,16 @@ index df3f8baf7..56b4e80c5 100644
 +                path: assetPath,
 +            });
 +            if (getFileResponse.code === 200) {
-+                return getFileResponse.data?.path || null; // Defensive read
++                return getFileResponse.data?.path || null;
 +            }
 +        } catch (e) {
-+            // File doesn't exist or other error, continue with download
-+            // console.warn("Local file check failed, proceeding with download:", e); // Optional: add warning
++            // 文件不存在或其他错误，继续下载
 +        }
 +
-+        // Download the icon
 +        let response: Response | null = null;
 +        if (window.siyuan.config.appearance.remoteIconProvider === "iconFinder") {
 +            const ICONFINDER_API_KEY = window.siyuan.config.appearance.iconFinderAPIKey;
-+            if (!ICONFINDER_API_KEY) throw new Error("IconFinder API Key is missing."); // Redundant check, but adds robustness
++            if (!ICONFINDER_API_KEY) throw new Error("IconFinder API Key is missing.");
 +            response = await fetch(iconUrl, {
 +                headers: {
 +                    Authorization: `Bearer ${ICONFINDER_API_KEY}`,
@@ -678,7 +417,7 @@ index df3f8baf7..56b4e80c5 100644
 +            response = await fetch(iconUrl);
 +        } else if (window.siyuan.config.appearance.remoteIconProvider === "flatIcon") {
 +            const FLAT_ICON_API_KEY = window.siyuan.config.appearance.flatIconAPIKey;
-+            if (!FLAT_ICON_API_KEY) throw new Error("FlatIcon API Key is missing."); // Redundant check, but adds robustness
++            if (!FLAT_ICON_API_KEY) throw new Error("FlatIcon API Key is missing.");
 +            const flatIconDownloadResponse = await fetch(iconUrl, {
 +                headers: {
 +                    "x-freepik-api-key": `${FLAT_ICON_API_KEY}`,
@@ -690,7 +429,6 @@ index df3f8baf7..56b4e80c5 100644
 +            }
 +
 +            const flatIconDownloadData = await flatIconDownloadResponse.json();
-+            // Assuming the structure is {"data":{"filename":"man","url":"..."}}
 +            const actualDownloadUrl = flatIconDownloadData.data?.url;
 +            if (!actualDownloadUrl) {
 +                throw new Error("FlatIcon did not return a valid download URL.");
@@ -708,9 +446,8 @@ index df3f8baf7..56b4e80c5 100644
 +        const blob = await response.blob();
 +        const formData = new FormData();
 +
-+        // Defensive checks for file name and type
 +        const fileName = `external-${iconId}.png`;
-+        const fileType = blob.type.startsWith("image/") ? blob.type : "image/png"; // Default to png if type is ambiguous
++        const fileType = blob.type.startsWith("image/") ? blob.type : "image/png";
 +
 +        formData.append("file[]", new File([blob], fileName, { type: fileType }));
 +        formData.append("assetsDirPath", "/emojis/external/");
@@ -720,89 +457,83 @@ index df3f8baf7..56b4e80c5 100644
 +            formData
 +        );
 +        if (uploadAssetResponse.code === 0) {
-+            const succMap = uploadAssetResponse.data?.succMap; // Defensive read
-+            const paths = succMap ? Object.values(succMap) : []; // Defensive read
++            const succMap = uploadAssetResponse.data?.succMap;
++            const paths = succMap ? Object.values(succMap) : [];
 +            if (paths && paths.length > 0) {
-+                return paths[0] || null; // Ensure not undefined
++                return paths[0] || null;
 +            } else {
 +                return null;
 +            }
 +        } else {
-+            console.error("Asset upload failed:", uploadAssetResponse.msg); // Log error message from backend
++            console.error("Asset upload failed:", uploadAssetResponse.msg);
 +            return null;
 +        }
 +    } catch (error) {
 +        console.error("Failed to download and store icon:", error);
-+        // Re-throw if it's a critical error or handle as per application's error policy
 +        return null;
 +    }
 +};
 +
++// Reason: 本地 VIP 补丁——选中外部图标时下载到本地并返回可用的自定义表情路径。
++const resolveExternalEmojiIcon = async (element: HTMLElement): Promise<string> => {
++    const unicode = element.getAttribute("data-unicode") || "";
++    const downloadUrl = element.getAttribute("data-download-url") || "";
++    if (!unicode.startsWith("external-") || !downloadUrl) {
++        return "";
++    }
++    const iconId = unicode.replace("external-", "");
++    const assetPath = await downloadAndStoreIcon(downloadUrl, iconId);
++    return assetPath ? assetPath.replace("emojis/", "").replace(/^\//, "") : "";
++};
++
 +function getIconUrls(icon: IIconFinderResponseIcon | IIcon8ResponseIcon | IFlatIconDataItem, targetSize: number = 256): { downloadUrl: string; previewUrl: string } {
-+    // --- ICONFINDER BRANCH ---
-+    // Identify IconFinder icons by checking for the 'raster_sizes' property at the top level
-+    if ('raster_sizes' in icon && Array.isArray(icon.raster_sizes)) {
++    if ("raster_sizes" in icon && Array.isArray(icon.raster_sizes)) {
 +        const finderIcon = icon as IIconFinderResponseIcon;
-+        // Defensive check for raster_sizes before sorting
 +        const sizes = Array.isArray(finderIcon.raster_sizes) ? finderIcon.raster_sizes.sort((a, b) => {
-+            const aSize = a?.size || 0; // Defensive read
-+            const bSize = b?.size || 0; // Defensive read
++            const aSize = a?.size || 0;
++            const bSize = b?.size || 0;
 +            return Math.abs(aSize - targetSize) - Math.abs(bSize - targetSize);
 +        }) : [];
 +
 +        for (const size of sizes) {
-+            // Defensive check for size and formats array
 +            if (size && Array.isArray(size.formats)) {
-+                const pngFormat = size.formats.find((f) => f?.format === "png"); // Defensive read
++                const pngFormat = size.formats.find((f) => f?.format === "png");
 +                if (pngFormat) {
 +                    return {
-+                        downloadUrl: pngFormat.download_url || "", // Ensure string
-+                        previewUrl: pngFormat.preview_url || "",   // Ensure string
++                        downloadUrl: pngFormat.download_url || "",
++                        previewUrl: pngFormat.preview_url || "",
 +                    };
 +                }
 +            }
 +        }
-+        // Fallback for IconFinder if no PNGs or formats are found
 +        if (sizes.length > 0 && sizes[0] && Array.isArray(sizes[0].formats) && sizes[0].formats.length > 0) {
 +            const firstFormat = sizes[0].formats[0];
 +            return {
-+                downloadUrl: firstFormat.download_url || "", // Ensure string
-+                previewUrl: firstFormat.preview_url || "",   // Ensure string
++                downloadUrl: firstFormat.download_url || "",
++                previewUrl: firstFormat.preview_url || "",
 +            };
 +        } else {
-+            console.warn('IconFinder: No suitable raster sizes or formats found for icon:', finderIcon);
++            console.warn("IconFinder: No suitable raster sizes or formats found for icon:", finderIcon);
 +            return { downloadUrl: "", previewUrl: "" };
 +        }
-+    }
-+    // --- FLATICON BRANCH ---
-+    // Identify FlatIcon icons by checking for the 'free_svg' property at the top level
-+    else if ('free_svg' in icon) {
++    } else if ("free_svg" in icon) {
 +        const flatIcon = icon as IFlatIconDataItem;
-+        // Defensive check for thumbnails array
 +        const thumbnails = Array.isArray(flatIcon.thumbnails) ? flatIcon.thumbnails.sort((a, b) => {
-+            const aWidth = a?.width || 0; // Defensive read
-+            const bWidth = b?.width || 0; // Defensive read
++            const aWidth = a?.width || 0;
++            const bWidth = b?.width || 0;
 +            return Math.abs(aWidth - targetSize) - Math.abs(bWidth - targetSize);
 +        }) : [];
 +
-+        const thumbnailUrl = thumbnails[0]?.url || ""; // Defensive read and fallback
++        const thumbnailUrl = thumbnails[0]?.url || "";
 +
 +        return {
-+            downloadUrl: `https://api.freepik.com/v1/icons/${flatIcon.id || ''}/download`, // Defensive check for id
++            downloadUrl: `https://api.freepik.com/v1/icons/${flatIcon.id || ""}/download`,
 +            previewUrl: thumbnailUrl,
 +        };
-+    }
-+    // --- ICON8 BRANCH (DEFAULT/FALLBACK) ---
-+    // If it's neither IconFinder nor FlatIcon, assume it's an Icon8 icon.
-+    // This needs to be the final 'else' if Icon8 doesn't have a truly unique top-level property
-+    // that distinguishes it from ALL other potential incoming types.
-+    else {
++    } else {
 +        const icon8Icon = icon as IIcon8ResponseIcon;
-+        // Defensive check for name before toLowerCase
-+        const icon8Name = (icon8Icon.name || "").toLowerCase(); // Defensive read
-+
-+        // Ensure icon.id exists
-+        const icon8Id = icon8Icon.id || getRandom(); // Fallback for id if missing
++        const icon8Name = (icon8Icon.name || "").toLowerCase();
++        const icon8Id = icon8Icon.id || getRandom();
 +
 +        return {
 +            downloadUrl: `https://img.icons8.com/?id=${icon8Id}&format=png&size=${targetSize}&name=icons8-${icon8Name}-${targetSize}.png&fromSite=true`,
@@ -810,161 +541,74 @@ index df3f8baf7..56b4e80c5 100644
 +        };
 +    }
 +}
-\ No newline at end of file
 diff --git a/app/src/layout/dock/Files.ts b/app/src/layout/dock/Files.ts
-index 07087e611..0f67be15d 100644
+index 27d5119324..4fa6cc78ad 100644
 --- a/app/src/layout/dock/Files.ts
 +++ b/app/src/layout/dock/Files.ts
-@@ -127,6 +127,8 @@ export class Files extends Model {
+@@ -109,6 +109,8 @@ export class Files extends Model {
          <svg><use xlink:href="#iconContract"></use></svg>
      </span>
      <div class="fn__space${window.siyuan.config.readonly ? " fn__none" : ""}"></div>
-+    <span data-type="newNoteBook" class="block__icon b3-tooltips b3-tooltips__sw" aria-label="New NoteBook"><svg><use xlink:href='#iconFilesRoot'></use></svg></span>
++    <span data-type="newNoteBook" class="block__icon ariaLabel${window.siyuan.config.readonly ? " fn__none" : ""}" data-position="north" aria-label="${window.siyuan.languages.newNotebook}"><svg><use xlink:href="#iconNewNoteBook"></use></svg></span>
 +    <span class="fn__space"></span>
-     <div data-type="more" class="b3-tooltips b3-tooltips__sw block__icon${window.siyuan.config.readonly ? " fn__none" : ""}" aria-label="${window.siyuan.languages.more}">
+     <div data-type="more" data-menu="true" class="ariaLabel block__icon${window.siyuan.config.readonly ? " fn__none" : ""}" data-position="north" aria-label="${window.siyuan.languages.more}">
          <svg><use xlink:href="#iconMore"></use></svg>
-     </div> 
-@@ -203,6 +205,11 @@ export class Files extends Model {
-             }
-         });
-         // 为了快捷键的 dispatch
-+        this.actionsElement.querySelector('[data-type="newNoteBook"]').addEventListener("click", () => {
-+            if (!window.siyuan.config.readonly) {
-+                newNotebook();
-+            }
-+        });
-         this.actionsElement.querySelector('[data-type="collapse"]').addEventListener("click", () => {
-             Array.from(this.element.children).forEach(item => {
-                 const liElement = item.firstElementChild;
-@@ -1269,15 +1276,15 @@ aria-label="${ariaLabel}">${getDisplayName(item.name, true, true)}</span>
- 
-     private initMoreMenu() {
+     </div>
+@@ -226,6 +228,13 @@ export class Files extends Model {
+                     selectOpenTab();
+                     event.preventDefault();
+                     break;
++                } else if (type === "newNoteBook") {
++                    if (!window.siyuan.config.readonly) {
++                        newNotebook();
++                    }
++                    event.preventDefault();
++                    event.stopPropagation();
++                    break;
+                 } else if (type === "more") {
+                     toggleMenu({
+                         target: target, build: () => {
+@@ -1172,14 +1181,6 @@ export class Files extends Model {
          window.siyuan.menus.menu.remove();
--        if (!window.siyuan.config.readonly) {
+         window.siyuan.menus.menu.element.setAttribute("data-name", Constants.MENU_DOC_TREE_PANEL_MORE);
+         if (!window.siyuan.config.readonly) {
 -            window.siyuan.menus.menu.append(new MenuItem({
--                icon: "iconFilesRoot",
+-                id: "newNotebook",
+-                icon: "iconNewNoteBook",
 -                label: window.siyuan.languages.newNotebook,
 -                click: () => {
 -                    newNotebook();
 -                }
 -            }).element);
--        }
-+        // if (!window.siyuan.config.readonly) {
-+        //     window.siyuan.menus.menu.append(new MenuItem({
-+        //         icon: "iconFilesRoot",
-+        //         label: window.siyuan.languages.newNotebook,
-+        //         click: () => {
-+        //             newNotebook();
-+        //         }
-+        //     }).element);
-+        // }
-         window.siyuan.menus.menu.append(new MenuItem({
-             icon: "iconRefresh",
-             label: window.siyuan.languages.rebuildIndex,
+             if (window.siyuan.config.notebookCrypto?.enabled) {
+                 window.siyuan.menus.menu.append(new MenuItem({
+                     id: "newEncryptedNotebook",
 diff --git a/app/src/protyle/hint/index.ts b/app/src/protyle/hint/index.ts
-index 336b9aa21..945bfc999 100644
+index c3f2863bd2..d13426d49d 100644
 --- a/app/src/protyle/hint/index.ts
 +++ b/app/src/protyle/hint/index.ts
-@@ -372,48 +372,55 @@ ${genHintItemHTML(item)}
-             return;
-         }
- 
--        const panelElement = this.element.querySelector(".emojis__panel");
--        if (panelElement) {
--            panelElement.innerHTML = filterEmoji(value, 256);
--            if (value) {
--                panelElement.nextElementSibling.classList.add("fn__none");
-+        const afterEmojiPanelInit = () => {
-+            const firstEmojiElement = this.element.querySelector(".emojis__item");
-+            if (firstEmojiElement) {
-+                firstEmojiElement.classList.add("emojis__item--current");
-+                this.element.classList.remove("fn__none");
-+                const textareaPosition = getSelectionPosition(protyle.wysiwyg.element);
-+                setPosition(this.element, textareaPosition.left, textareaPosition.top + 26, 30);
-+                this.element.querySelector(".emojis__panel").scrollTop = 0;
-             } else {
--                panelElement.nextElementSibling.classList.remove("fn__none");
-+                this.element.classList.add("fn__none");
-             }
--            lazyLoadEmojiImg(panelElement);
-+        }
-+
-+        const panelElement = this.element.querySelector(".emojis__panel");
-+        if (panelElement) {
-+            filterEmoji(value, 256, "slash_hint").then(emojiHTML => {
-+                panelElement.innerHTML = emojiHTML;
-+                if (value) {
-+                    panelElement.nextElementSibling.classList.add("fn__none");
-+                } else {
-+                    panelElement.nextElementSibling.classList.remove("fn__none");
-+                }
-+                lazyLoadEmojiImg(panelElement);
-+            }).then(afterEmojiPanelInit);
+@@ -1139,10 +1139,11 @@ ${genHintItemHTML(item)}
+             this.emojiPanel = new EmojiPanelController(
+                 panelElement,
+                 panelElement.nextElementSibling as HTMLElement,
+-                {targetID},
++                // Reason: 本地 VIP 补丁——斜杠提示不触发远程图标搜索。
++                {targetID, remoteIcons: false},
+             );
          } else {
--            // max-height：min(402px,40vh) 和 .protyle-hint 保持一致，否则 emoji 不显示底部导航
--            this.element.innerHTML = `<div style="padding:0;max-height:min(402px,40vh);width:366px" class="emojis">
--<div class="emojis__panel">${filterEmoji(value, 256)}</div>
-+            filterEmoji(value, 256, "slash_hint").then(emojiHTML => {
-+                // max-height：min(402px,40vh) 和 .protyle-hint 保持一致，否则 emoji 不显示底部导航
-+                this.element.innerHTML = `<div style="padding:0;max-height:min(402px,40vh);width:366px" class="emojis">
-+<div class="emojis__panel">${emojiHTML}</div>
- <div class="fn__flex${value ? " fn__none" : ""}">
--    ${[
--                ["2b50", window.siyuan.languages.recentEmoji],
--                ["1f527", getEmojiTitle(0)],
--                ["1f60d", getEmojiTitle(1)],
--                ["1f433", getEmojiTitle(2)],
--                ["1f96a", getEmojiTitle(3)],
--                ["1f3a8", getEmojiTitle(4)],
--                ["1f3dd-fe0f", getEmojiTitle(5)],
--                ["1f52e", getEmojiTitle(6)],
--                ["267e-fe0f", getEmojiTitle(7)],
--                ["1f6a9", getEmojiTitle(8)],
--            ].map(([unicode, title], index) =>
--                `<button data-type="${index}" class="emojis__type ariaLabel" aria-label="${title}">${unicode2Emoji(unicode)}</button>`
--            ).join("")}
-+        ${[
-+                    ["2b50", window.siyuan.languages.recentEmoji],
-+                    ["1f527", getEmojiTitle(0)],
-+                    ["1f60d", getEmojiTitle(1)],
-+                    ["1f433", getEmojiTitle(2)],
-+                    ["1f96a", getEmojiTitle(3)],
-+                    ["1f3a8", getEmojiTitle(4)],
-+                    ["1f3dd-fe0f", getEmojiTitle(5)],
-+                    ["1f52e", getEmojiTitle(6)],
-+                    ["267e-fe0f", getEmojiTitle(7)],
-+                    ["1f6a9", getEmojiTitle(8)],
-+                ].map(([unicode, title], index) =>
-+                    `<button data-type="${index}" class="emojis__type ariaLabel" aria-label="${title}">${unicode2Emoji(unicode)}</button>`
-+                ).join("")}
- </div>
- </div>`;
--            lazyLoadEmoji(this.element);
--            lazyLoadEmojiImg(this.element);
--        }
--        const firstEmojiElement = this.element.querySelector(".emojis__item");
--        if (firstEmojiElement) {
--            firstEmojiElement.classList.add("emojis__item--current");
--            this.element.classList.remove("fn__none");
--            const textareaPosition = getSelectionPosition(protyle.wysiwyg.element);
--            setPosition(this.element, textareaPosition.left, textareaPosition.top + 26, 30);
--            this.element.querySelector(".emojis__panel").scrollTop = 0;
--        } else {
--            this.element.classList.add("fn__none");
-+                lazyLoadEmoji(this.element);
-+                lazyLoadEmojiImg(this.element);
-+            }).then(afterEmojiPanelInit)
+-            this.emojiPanel.setOptions({targetID});
++            this.emojiPanel.setOptions({targetID, remoteIcons: false});
          }
-     }
- 
+         this.emojiBrowseMode = value === "";
+         this.emojiPanel.renderSearch(value, 256);
 diff --git a/app/src/types/config.d.ts b/app/src/types/config.d.ts
-index 51c80a2d7..d7b75fb00 100644
+index df7442a7f1..1fed9b0fbc 100644
 --- a/app/src/types/config.d.ts
 +++ b/app/src/types/config.d.ts
-@@ -230,6 +230,18 @@ declare namespace Config {
+@@ -394,6 +394,18 @@ declare namespace Config {
           * The language used by the current user
           */
-         lang: TLang;
+         lang: string;
 +        /**
 +         * The remote icon provider
 +         */
@@ -981,12 +625,21 @@ index 51c80a2d7..d7b75fb00 100644
           * List of installed light themes
           */
 diff --git a/app/src/types/index.d.ts b/app/src/types/index.d.ts
-index 284e5e3c9..bd6016ec9 100644
+index 089f1aae71..c61adbb26a 100644
 --- a/app/src/types/index.d.ts
 +++ b/app/src/types/index.d.ts
-@@ -1038,3 +1038,115 @@ interface IAVCalc {
-     operator?: string,
+@@ -1638,7 +1638,7 @@ interface IAVCalc {
      result?: IAVCellValue
+ }
+ 
+-interface IPublishAccessItem {
++ interface IPublishAccessItem {
+     id: string,
+     visible: boolean,
+     password: string,
+@@ -1773,3 +1773,116 @@ interface ISiYuanUriBlockInfo {
+     avGroupID?: string;
+     avStandalone?: boolean;
  }
 +
 +interface IIconFinderResponseIcon {
@@ -1100,28 +753,28 @@ index 284e5e3c9..bd6016ec9 100644
 +    };
 +  };
 +}
-\ No newline at end of file
++
 diff --git a/kernel/conf/appearance.go b/kernel/conf/appearance.go
-index ebd1002ac..c726c1f1e 100644
+index 4f7aaccb3a..62888da119 100644
 --- a/kernel/conf/appearance.go
 +++ b/kernel/conf/appearance.go
-@@ -33,6 +33,9 @@ type Appearance struct {
- 	ThemeJS             bool               `json:"themeJS"`             // 是否启用了主题 JavaScript
- 	CloseButtonBehavior int                `json:"closeButtonBehavior"` // 关闭按钮行为，0：退出，1：最小化到托盘
- 	HideStatusBar       bool               `json:"hideStatusBar"`       // 是否隐藏底部状态栏
-+	RemoteIconProvider       string               `json:"remoteIconProvider"`       // remote icon provider, e.g. icon8
-+	IconFinderAPIKey       string               `json:"iconFinderAPIKey"`       // api key for iconfinder.com
-+	FlatIconAPIKey       string               `json:"flatIconAPIKey"`       // api key for flaticon.com
+@@ -41,6 +41,9 @@ type Appearance struct {
+ 	StatusBar                *util.StatusBar     `json:"statusBar"`                // 底部状态栏配置
+ 	Notifications            *util.Notifications `json:"notifications"`            // 外观通知开关配置
+ 	EntryVisibility          *EntryVisibility    `json:"entryVisibility"`          // 桌面端入口可见性配置
++	RemoteIconProvider       string              `json:"remoteIconProvider"`       // 远程图标搜索提供方
++	IconFinderAPIKey         string              `json:"iconFinderAPIKey"`         // iconfinder.com 的 API Key
++	FlatIconAPIKey           string              `json:"flatIconAPIKey"`           // flaticon.com 的 API Key
  }
  
- func NewAppearance() *Appearance {
-@@ -45,6 +48,9 @@ func NewAppearance() *Appearance {
- 		CodeBlockThemeLight: "github",
- 		CodeBlockThemeDark:  "base16/dracula",
- 		Lang:                "en_US",
-+		RemoteIconProvider:	 "",
-+		IconFinderAPIKey:	 "",
-+		FlatIconAPIKey:	 	 "",
- 		CloseButtonBehavior: 0,
- 		HideStatusBar:       false,
- 	}
+ type PDFTheme struct {
+@@ -95,6 +98,9 @@ func NewAppearanceForContainer(mobile bool) *Appearance {
+ 		CodeBlockThemeLight:   "github",
+ 		CodeBlockThemeDark:    "base16/dracula",
+ 		Lang:                  "en",
++		RemoteIconProvider:    "",		// 远程图标搜索提供方
++		IconFinderAPIKey:      "",			// iconfinder.com 的 API Key
++		FlatIconAPIKey:        "",			// flaticon.com 的 API Key
+ 		CloseButtonBehavior:   0,
+ 		HideToolbar:           true,
+ 		HideStatusBar:         false,
