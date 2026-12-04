@@ -50,21 +50,36 @@ jobs:
             suffix: "win.exe"
 
     steps:
+      - name: Configure Git line endings
+        shell: bash
+        run: git config --global core.autocrlf false
+        
       - uses: actions/checkout@v4
         with:
           path: siyuan-note
 
       - name: clone origin and apply patches
+        shell: bash
         run: |
-          mkdir -p ${{ github.workspace }}/go
-          cd ${{ github.workspace }}/siyuan-note/
+          set -euo pipefail
+          mkdir -p "${{ github.workspace }}/go"
+          cd "${{ github.workspace }}/siyuan-note"
 
-          git clone --branch ${{ github.event.inputs.version }} --depth=1 https://github.com/siyuan-note/siyuan.git
+          # Normalize patch line endings (CRLF breaks git apply on Windows)
+          for p in kernel.patch local-vip.patch icon.patch; do
+            sed -i 's/\r$//' "${{ github.workspace }}/siyuan-note/patches/siyuan/$p"
+          done
+
+          git clone --branch "${{ github.event.inputs.version }}" --depth=1 https://github.com/siyuan-note/siyuan.git
           cd siyuan
 
-          git apply --whitespace=fix ${{ github.workspace }}/siyuan-note/patches/siyuan/kernel.patch
-          git apply --whitespace=fix ${{ github.workspace }}/siyuan-note/patches/siyuan/local-vip.patch
-          git apply --whitespace=fix ${{ github.workspace }}/siyuan-note/patches/siyuan/icon.patch
+          git apply --whitespace=fix "${{ github.workspace }}/siyuan-note/patches/siyuan/kernel.patch"
+          git apply --whitespace=fix "${{ github.workspace }}/siyuan-note/patches/siyuan/local-vip.patch"
+          git apply --whitespace=fix "${{ github.workspace }}/siyuan-note/patches/siyuan/icon.patch"
+
+          # Fail loudly if patches did not actually change the tree
+          grep -q "localVIPUser" kernel/model/cloud_service.go
+          grep -q "iconify.design" app/src/emoji/index.ts
 
           git status
 
