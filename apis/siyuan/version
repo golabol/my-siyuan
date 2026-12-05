@@ -1,9 +1,9 @@
 {
   "checksums": {
-    "siyuan-v3.8.12-linux.tar.gz": "985eec626b1961d00c76973fd238619133ea198cfd8df9b896b14cd81f7d6e33",
-    "siyuan-v3.8.12-mac-arm64.dmg": "f3a2b1003e833c19de261fd111420cf40ffac91d6a29ea125d008ef1f7a05fa6",
-    "siyuan-v3.8.12-mac.dmg": "df14ffebaafd27f80239847002329ba7e0f39191a3944a3f0e59786c007dd26a",
-    "siyuan-v3.8.12-win.exe": "f73cc5961a850ec7e4d76551b9958350fee52ae2c589909e50706b84328e7bcf"
+    "siyuan-v3.8.12-linux.tar.gz": "dd6049a4ab24dc7cf26d8cc2cc3dc3d5e9d82c21701bea8c8bf909322cf9a630",
+    "siyuan-v3.8.12-mac-arm64.dmg": "0550880c45a0dc9f356cc706cb8734f9bbecd8dc89d584c121a316cee3ab5f81",
+    "siyuan-v3.8.12-mac.dmg": "f2b4f90549c1ccd05c282c7580ed592947c57ab7c995dffe5db5e651b82eecd3",
+    "siyuan-v3.8.12-win.exe": "0d279de52141f1e7c2ecb09dce689b7d53645da63c8d0561bbb081c94baeeae2"
   },
   "release_en_US": "https://github.com/golabol/my-siyuan/releases/tag/v3.8.12",
   "ver": "3.8.12",
