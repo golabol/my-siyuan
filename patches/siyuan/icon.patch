@@ -24,30 +24,26 @@ index 0be1c62b2a..8188dd7532 100644
          appearanceKeys.every(key => inPlaceKeys.has(key) ||
              JSON.stringify(prevAppearance[key]) === JSON.stringify(data[key]));
 diff --git a/app/src/config/tabs/appearanceTab.ts b/app/src/config/tabs/appearanceTab.ts
-index 2b931f0a79..6fea44f849 100644
+index 2b931f0a79..20f8f338df 100644
 --- a/app/src/config/tabs/appearanceTab.ts
 +++ b/app/src/config/tabs/appearanceTab.ts
-@@ -880,6 +880,23 @@ const registerAppearanceInterfaceGroup = (tab: SettingTabBuilder) => {
+@@ -880,6 +880,19 @@ const registerAppearanceInterfaceGroup = (tab: SettingTabBuilder) => {
              });
          });
      }
-+    // Reason: 本地 VIP 补丁——远程图标搜索提供方与 API Key 配置。
++    // Reason: 本地 VIP 补丁——远程图标搜索提供方（均为免 key 抓取/公开接口）。
 +    group.select("appearance.remoteIconProvider", {
 +        title: "Remote Icon Provider",
 +        desc: "Select remote provider for icon search",
 +        options: [
 +            {value: "", label: ""},
 +            {value: "icon8", label: "Icon8"},
-+            {value: "flatIcon", label: "FlatIcon (Freepik)"},
++            {value: "flatIcon", label: "FlatIcon"},
 +            {value: "iconify", label: "Iconify"},
++            {value: "svgrepo", label: "SVGRepo"},
++            {value: "iconbolt", label: "Iconbolt"},
 +        ],
 +    });
-+    /// #if !BROWSER
-+    group.text("appearance.flatIconAPIKey", {
-+        title: "FlatIcon API Key",
-+        desc: "Your Freepik/Magnific API Key (freepik.com/developers)",
-+    });
-+    /// #endif
      group.stack({
          key: "codeBlockTheme",
          keywords: [
@@ -64,8 +60,39 @@ index 91d8890238..56f786a7c0 100644
                      show: true,
                      icon: "iconFiles",
                      hotkeyLangId: "fileTree",
+diff --git a/app/src/emoji/iconValue.ts b/app/src/emoji/iconValue.ts
+index fcf3801eb3..f718f50731 100644
+--- a/app/src/emoji/iconValue.ts
++++ b/app/src/emoji/iconValue.ts
+@@ -186,10 +186,19 @@ export const genEmojiImageHTML = (value: string, className = "", lazy = false):
+     return `<img class="${safeClassName}" ${lazy ? "data-" : ""}src="${safeSrc}"${network ? ' referrerpolicy="no-referrer"' : ""}/>`;
+ };
+ 
++// Reason: 搜索时 isEmojiMatched/genEmojiButton 会对每个表情重复调用本函数，
++// 其中 Lute.Sanitize 是 WASM 调用，逐键触发会造成明显卡顿；结果按参数缓存。
++const unicode2EmojiCache = new Map<string, string>();
++
+ export const unicode2Emoji = (unicode: string, className = "", needSpan = false, lazy = false) => {
+     if (!unicode) {
+         return "";
+     }
++    const cacheKey = `${unicode}${className}${needSpan}${lazy}`;
++    const cached = unicode2EmojiCache.get(cacheKey);
++    if (cached !== undefined) {
++        return cached;
++    }
+     let emoji = "";
+     const imageHTML = genEmojiImageHTML(unicode, className, lazy);
+     if (imageHTML) {
+@@ -212,5 +221,6 @@ export const unicode2Emoji = (unicode: string, className = "", needSpan = false,
+             emoji = `<span class="${className}">${emoji}</span>`;
+         }
+     }
++    unicode2EmojiCache.set(cacheKey, emoji);
+     return emoji;
+ };
 diff --git a/app/src/emoji/index.ts b/app/src/emoji/index.ts
-index 409d268f50..e49e8f92e5 100644
+index 409d268f50..3e5325681a 100644
 --- a/app/src/emoji/index.ts
 +++ b/app/src/emoji/index.ts
 @@ -5,7 +5,7 @@ import {parseColor} from "../colorPicker/model";
@@ -77,18 +104,45 @@ index 409d268f50..e49e8f92e5 100644
  import {ContractFormData} from "../util/contractFormData";
  import {Constants} from "../constants";
  import {getAllEditor, getAllModels} from "../layout/getAll";
-@@ -45,16 +45,18 @@ ${unicode2Emoji(unicode, "", false, lazy)}</button>`;
+@@ -42,19 +42,44 @@ const genEmojiButton = (unicode: string, label: string, lazy = false) => {
+ ${unicode2Emoji(unicode, "", false, lazy)}</button>`;
+ };
+ 
++// Reason: 搜索逐键匹配会对全部表情执行，预先缓存小写化的匹配文本避免重复分配。
++const emojiMatchTextCache = new WeakMap<IEmojiItem, {keywords: string; descriptions: string[]}>();
++const getEmojiMatchTexts = (emoji: IEmojiItem) => {
++    let texts = emojiMatchTextCache.get(emoji);
++    if (!texts) {
++        texts = {
++            keywords: (emoji.keywords || "").toLowerCase(),
++            descriptions: [emoji.description, emoji.description_zh_cn, emoji.description_ja_jp]
++                .filter((desc): desc is string => !!desc)
++                .map(desc => desc.toLowerCase()),
++        };
++        emojiMatchTextCache.set(emoji, texts);
++    }
++    return texts;
++};
++
++// Reason: 直接比较码点序列与 emoji.unicode，避免对每个表情调用 WASM 版 unicode2Emoji。
++const emojiCharToUnicode = (key: string) => {
++    if (!/[^\x00-\x7F]/.test(key)) {
++        return "";
++    }
++    return [...key].map(char => char.codePointAt(0)!.toString(16)).join("-");
++};
++
  const isEmojiMatched = (emoji: IEmojiItem, key: string) => {
      const lowerKey = key.toLowerCase();
-     return unicode2Emoji(emoji.unicode) === key ||
+-    return unicode2Emoji(emoji.unicode) === key ||
 -        emoji.keywords.toLowerCase().includes(lowerKey) ||
 -        emoji.description.toLowerCase().includes(lowerKey) ||
 -        emoji.description_zh_cn.toLowerCase().includes(lowerKey) ||
 -        emoji.description_ja_jp.toLowerCase().includes(lowerKey);
-+        (emoji.keywords || "").toLowerCase().includes(lowerKey) ||
-+        (emoji.description || "").toLowerCase().includes(lowerKey) ||
-+        (emoji.description_zh_cn || "").toLowerCase().includes(lowerKey) ||
-+        (emoji.description_ja_jp || "").toLowerCase().includes(lowerKey);
++    const {keywords, descriptions} = getEmojiMatchTexts(emoji);
++    return emojiCharToUnicode(key) === emoji.unicode ||
++        keywords.includes(lowerKey) ||
++        descriptions.some(desc => desc.includes(lowerKey));
  };
  
  type TEmojiPanelOptions = {
@@ -100,7 +154,7 @@ index 409d268f50..e49e8f92e5 100644
  };
  
  const emojiCategoryIcons: Record<string, string> = {
-@@ -134,6 +136,40 @@ const genEmojiSearchHTML = (key: string, max: number | undefined, options: TEmoj
+@@ -134,6 +159,43 @@ const genEmojiSearchHTML = (key: string, max: number | undefined, options: TEmoj
          (resultHTML ? genEmojiSection(window.siyuan.languages.emoji, resultHTML) : "");
  };
  
@@ -123,13 +177,16 @@ index 409d268f50..e49e8f92e5 100644
 +        return "";
 +    }
 +    let externalIcons: IEmojiItem[] = [];
-+    if (provider === "flatIcon" &&
-+        window.siyuan.config.appearance.flatIconAPIKey?.trim()) {
++    if (provider === "flatIcon") {
 +        externalIcons = await searchFlatIcon(key, max || 50);
 +    } else if (provider === "icon8") {
 +        externalIcons = await searchIcon8(key, max || 50);
 +    } else if (provider === "iconify") {
 +        externalIcons = await searchIconify(key, max || 50);
++    } else if (provider === "svgrepo") {
++        externalIcons = await searchSvgRepo(key, max || 50);
++    } else if (provider === "iconbolt") {
++        externalIcons = await searchIconbolt(key, max || 50);
 +    }
 +    const content = externalIcons.map(genExternalIconButton).join("");
 +    if (!content) {
@@ -141,7 +198,7 @@ index 409d268f50..e49e8f92e5 100644
  export const genEmojiCategoryButtons = (hideCustom = false) => {
      const categories = [{
          id: "recent",
-@@ -178,6 +214,8 @@ export class EmojiPanelController {
+@@ -178,6 +240,8 @@ export class EmojiPanelController {
      private virtualItems = new Map<string, IEmojiItem[]>();
      private virtualQueue = new Map<HTMLElement, boolean>();
      private visibleChunks = new Set<HTMLElement>();
@@ -150,7 +207,7 @@ index 409d268f50..e49e8f92e5 100644
  
      constructor(private panelElement: HTMLElement, private typeElement: HTMLElement, private options: TEmojiPanelOptions) {
          this.panelElement.addEventListener("scroll", this.handleScroll, {passive: true});
-@@ -274,6 +312,38 @@ export class EmojiPanelController {
+@@ -274,6 +338,38 @@ export class EmojiPanelController {
          this.typeElement.classList.add("fn__none");
          this.observeImages(this.panelElement);
          this.selectFirst();
@@ -189,7 +246,7 @@ index 409d268f50..e49e8f92e5 100644
      }
  
      public loadMoreEmojis(direction: "previous" | "next" = "next") {
-@@ -305,6 +375,11 @@ export class EmojiPanelController {
+@@ -305,6 +401,11 @@ export class EmojiPanelController {
  
      public deactivate() {
          this.active = false;
@@ -201,7 +258,7 @@ index 409d268f50..e49e8f92e5 100644
          this.disconnectObservers();
          this.resizeObserver.disconnect();
      }
-@@ -1359,7 +1434,17 @@ export const openEmojiPanel = (
+@@ -1359,7 +1460,17 @@ export const openEmojiPanel = (
              return;
          }
          if (event.key === "Enter") {
@@ -220,7 +277,7 @@ index 409d268f50..e49e8f92e5 100644
              event.preventDefault();
              event.stopPropagation();
              return;
-@@ -1380,7 +1465,7 @@ export const openEmojiPanel = (
+@@ -1380,7 +1491,7 @@ export const openEmojiPanel = (
          linkIconElement.focus();
      }
      // 不能使用 getEventName 否则 https://github.com/siyuan-note/siyuan/issues/5472
@@ -229,7 +286,7 @@ index 409d268f50..e49e8f92e5 100644
          let target = event.target as HTMLElement;
          while (target && target !== dialog.element) {
              if (target.classList.contains("emojis__type")) {
-@@ -1457,7 +1542,16 @@ export const openEmojiPanel = (
+@@ -1457,7 +1568,16 @@ export const openEmojiPanel = (
              } else if (target.classList.contains("emojis__item") || target.getAttribute("data-action") === "random" || target.classList.contains("emoji__dynamic-item")) {
                  let unicode = "";
                  if (target.classList.contains("emojis__item")) {
@@ -247,12 +304,12 @@ index 409d268f50..e49e8f92e5 100644
                      dialog.destroy();
                  } else if (target.classList.contains("emoji__dynamic-item")) {
                      if (dynamicColorPending || !dynamicDateElement.checkValidity()) {
-@@ -1707,3 +1801,272 @@ export const reloadEmoji = (callback?: () => void) => {
+@@ -1707,3 +1827,430 @@ export const reloadEmoji = (callback?: () => void) => {
          callback?.();
      });
  };
 +
-+// ===== 本地 VIP 补丁：远程图标搜索（Icon8 / FlatIcon / Iconify） =====
++// ===== 本地 VIP 补丁：远程图标搜索（Icon8 / FlatIcon / Iconify / SVGRepo / Iconbolt，均免 key）=====
 +
 +// Reason: Iconify 图标是 SVG，需按当前明暗主题烘焙颜色，否则深色主题下黑色图标不可见。
 +const getRemoteIconColor = () => {
@@ -263,30 +320,100 @@ index 409d268f50..e49e8f92e5 100644
 +    return dark ? "%23ffffff" : "%23000000";
 +};
 +
-+const getIconifyIconURL = (iconName: string) => {
-+    const [prefix, name] = iconName.split(":");
-+    return `https://api.iconify.design/${prefix}/${name}.svg?height=32&color=${getRemoteIconColor()}`;
++// Reason: Iconify 公共 API 限流严格，搜索结果逐个请求 .svg 会触发 403 导致破图。
++// 改为：搜索仍走 /search；图标数据用批量 JSON API（每个图标集一次请求）获取，
++// 客户端拼装 SVG 后以内嵌 data URI 作为预览，下载时通过 iconify:{prefix}:{name}
++// 标记从缓存或二次请求取回 SVG。官方镜像域名轮询以分散限流。
++const ICONIFY_API_HOSTS = ["https://api.iconify.design", "https://api.simplesvg.com", "https://api.unisvg.com"];
++let iconifyHostIndex = 0;
++const nextIconifyApiHost = () => ICONIFY_API_HOSTS[iconifyHostIndex++ % ICONIFY_API_HOSTS.length];
++const iconifySvgCache = new Map<string, string>();
++
++const buildIconifySvg = (icon: IIconifyIconData, color: string) => {
++    const width = icon.width || 24;
++    const height = icon.height || 24;
++    const scale = 32 / Math.max(width, height);
++    const w = Math.max(1, Math.round(width * scale));
++    const h = Math.max(1, Math.round(height * scale));
++    const body = (icon.body || "").replace(/currentColor/g, color);
++    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${width} ${height}">${body}</svg>`;
++};
++
++const fetchIconifySvgMap = async (prefix: string, names: string[]): Promise<Map<string, string>> => {
++    const result = new Map<string, string>();
++    if (!names.length) {
++        return result;
++    }
++    const host = nextIconifyApiHost();
++    const response = await fetch(`${host}/${prefix}.json?icons=${names.join(",")}`);
++    if (!response.ok) {
++        throw new Error(`Iconify icons API error: ${response.statusText}`);
++    }
++    const data: IIconifyIconsResponse = await response.json();
++    const color = decodeURIComponent(getRemoteIconColor());
++    // Reason: 图标宽高常在响应顶层而非单个图标上，需要回退到默认值。
++    const defaultWidth = data.width || 24;
++    const defaultHeight = data.height || 24;
++    for (const name of names) {
++        // Reason: 响应中别名图标放在 aliases 里，需要解析 parent 拿到真实图标数据。
++        const realName = data.icons?.[name] ? name : data.aliases?.[name]?.parent;
++        const rawIcon = realName ? data.icons?.[realName] : undefined;
++        if (rawIcon?.body) {
++            const icon: IIconifyIconData = {
++                ...rawIcon,
++                width: rawIcon.width ?? defaultWidth,
++                height: rawIcon.height ?? defaultHeight,
++            };
++            const svg = buildIconifySvg(icon, color);
++            result.set(`${prefix}:${name}`, svg);
++            iconifySvgCache.set(`${prefix}:${name}`, svg);
++        }
++    }
++    return result;
 +};
 +
 +export const searchIconify = async (query: string, maxResults: number = 20): Promise<IEmojiItem[]> => {
 +    try {
 +        const limit = Math.min(Math.max(maxResults, 32), 999);
-+        const response = await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(query)}&limit=${limit}`);
++        const response = await fetch(`${nextIconifyApiHost()}/search?query=${encodeURIComponent(query)}&limit=${limit}`);
 +
 +        if (!response.ok) {
 +            throw new Error(`Iconify API error: ${response.statusText}`);
 +        }
 +
 +        const data: IIconifySearchResponse = await response.json();
-+
-+        return (data.icons || []).slice(0, maxResults).flatMap((iconName): IEmojiItem[] => {
++        const iconNames = (data.icons || []).slice(0, maxResults).filter((iconName) => {
 +            const parts = iconName.split(":");
-+            if (parts.length !== 2 || !parts[0] || !parts[1]) {
++            return parts.length === 2 && !!parts[0] && !!parts[1];
++        });
++
++        // Reason: 按图标集分组，每个前缀只发一次批量请求，避免逐图标请求触发限流。
++        const namesByPrefix = new Map<string, string[]>();
++        for (const iconName of iconNames) {
++            const prefix = iconName.split(":")[0];
++            const names = namesByPrefix.get(prefix) || [];
++            names.push(iconName.split(":")[1]);
++            namesByPrefix.set(prefix, names);
++        }
++        const svgByIcon = new Map<string, string>();
++        await Promise.all([...namesByPrefix.entries()].map(async ([prefix, names]) => {
++            try {
++                const svgMap = await fetchIconifySvgMap(prefix, names);
++                svgMap.forEach((svg, key) => svgByIcon.set(key, svg));
++            } catch (error) {
++                console.warn("Iconify icons fetch failed for", prefix, error);
++            }
++        }));
++
++        return iconNames.flatMap((iconName): IEmojiItem[] => {
++            const [prefix, name] = iconName.split(":");
++            const svg = svgByIcon.get(iconName);
++            if (!svg) {
 +                return [];
 +            }
-+            const iconURL = getIconifyIconURL(iconName);
-+            const urlData = `${iconURL}|${iconURL}`;
-+            const iconId = `iconify-${parts[0]}-${parts[1]}`.replace(/[^a-zA-Z0-9-]/g, "-");
++            const dataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
++            const urlData = `iconify:${prefix}:${name}|${dataUri}`;
++            const iconId = `iconify-${prefix}-${name}`.replace(/[^a-zA-Z0-9-]/g, "-");
 +
 +            return [{
 +                unicode: `external-${iconId}`,
@@ -344,45 +471,160 @@ index 409d268f50..e49e8f92e5 100644
 +    }
 +};
 +
-+const searchFlatIcon = async (query: string, maxResults: number = 20): Promise<IEmojiItem[]> => {
-+    try {
-+        const FLAT_ICON_API_KEY = window.siyuan.config.appearance.flatIconAPIKey;
-+        if (!FLAT_ICON_API_KEY || FLAT_ICON_API_KEY.trim() === "") {
-+            console.warn("FlatIcon API Key is not configured.");
-+            return [];
++// Reason: Flaticon 已并入 magnific.com，旧 ajax JSON 接口已失效。改为抓取搜索页 HTML：
++// 页面中 /icon/{slug}_{id}（magnific）或 free-icon/{slug}_{id}（flaticon）链接提供名称，
++// cdn-icons-png.{magnific,flaticon}.com/{size}/{collection}/{id}.png 图片 URL 提供 collection id；
++// 512 尺寸为下载图，128 为预览图（CDN 无防护，可直接下载）。优先 magnific，失败回退 flaticon。
++const parseIconSearchHtml = (html: string, linkRe: RegExp, cdnRe: RegExp, cdnHost: string, maxResults: number): IEmojiItem[] => {
++    // iconId -> collectionId（由 CDN 图片地址解析）
++    const collectionByIconId = new Map<string, string>();
++    let cdnMatch: RegExpExecArray | null;
++    while ((cdnMatch = cdnRe.exec(html)) !== null) {
++        collectionByIconId.set(cdnMatch[2], cdnMatch[1]);
++    }
++
++    const items: IEmojiItem[] = [];
++    const seen = new Set<string>();
++    let linkMatch: RegExpExecArray | null;
++    while ((linkMatch = linkRe.exec(html)) !== null && items.length < maxResults) {
++        const slug = linkMatch[1];
++        const iconId = linkMatch[2];
++        const collectionId = collectionByIconId.get(iconId);
++        if (!collectionId || seen.has(iconId)) {
++            continue;
 +        }
-+        const response = await fetch(`https://api.freepik.com/v1/icons?term=${encodeURIComponent(query)}`, {
-+            headers: {
-+                "x-freepik-api-key": `${FLAT_ICON_API_KEY}`,
-+            },
++        seen.add(iconId);
++
++        const iconName = slug.replace(/-/g, " ");
++        const previewUrl = `https://${cdnHost}/128/${collectionId}/${iconId}.png`;
++        const downloadUrl = `https://${cdnHost}/512/${collectionId}/${iconId}.png`;
++        const urlData = `${downloadUrl}|${previewUrl}`;
++
++        items.push({
++            unicode: `external-flaticon-${slug}-${iconId}`.replace(/[^a-zA-Z0-9-]/g, "-"),
++            description: iconName,
++            description_zh_cn: iconName,
++            description_ja_jp: iconName,
++            keywords: `${iconName} __url__${urlData}`,
++        });
++    }
++    return items;
++};
++
++const searchFlatIcon = async (query: string, maxResults: number = 20): Promise<IEmojiItem[]> => {
++    const encodedQuery = encodeURIComponent(query);
++    const sources = [{
++        url: `https://www.magnific.com/search?format=search&iconType=standard&query=${encodedQuery}&type=icon`,
++        linkRe: /\/icon\/([a-z0-9-]+)_(\d+)/g,
++        cdnRe: /cdn-icons-png\.magnific\.com\/\d+\/(\d+)\/(\d+)\.png/g,
++        cdnHost: "cdn-icons-png.magnific.com",
++    }, {
++        url: `https://www.flaticon.com/search?word=${encodedQuery}`,
++        linkRe: /free-icon\/([a-z0-9-]+)_(\d+)/g,
++        cdnRe: /cdn-icons-png\.flaticon\.com\/\d+\/(\d+)\/(\d+)\.png/g,
++        cdnHost: "cdn-icons-png.flaticon.com",
++    }];
++
++    for (const source of sources) {
++        try {
++            const response = await fetch(source.url, {
++                headers: {
++                    "Accept": "text/html",
++                    "Referer": "https://www.magnific.com/",
++                },
++            });
++            if (!response.ok) {
++                continue;
++            }
++            const items = parseIconSearchHtml(await response.text(), source.linkRe, source.cdnRe, source.cdnHost, maxResults);
++            if (items.length > 0) {
++                return items;
++            }
++        } catch (error) {
++            console.warn("FlatIcon search source failed:", source.url, error);
++        }
++    }
++    return [];
++};
++
++// Reason: SVGRepo 无公开免 key 搜索 API，抓取搜索页 HTML 中的 __NEXT_DATA__ JSON。
++const searchSvgRepo = async (query: string, maxResults: number = 20): Promise<IEmojiItem[]> => {
++    try {
++        const response = await fetch(`https://www.svgrepo.com/search/?q=${encodeURIComponent(query)}`, {
++            headers: { "Accept": "text/html" },
 +        });
 +
 +        if (!response.ok) {
-+            throw new Error(`FlatIcon API error: ${response.statusText}`);
++            throw new Error(`SVGRepo search error: ${response.statusText}`);
 +        }
 +
-+        const data: IFlatIconResponse = await response.json();
++        const html = await response.text();
++        const match = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
++        if (!match) {
++            return [];
++        }
++        const data = JSON.parse(match[1]);
++        const icons: ISvgRepoIcon[] = data?.props?.pageProps?.results?.icons || [];
 +
-+        return (data.data || []).map((icon): IEmojiItem => {
-+            const urls = getIconUrls(icon);
-+            const downloadUrl = urls?.downloadUrl || "";
-+            const previewUrl = urls?.previewUrl || "";
-+            const urlData = `${downloadUrl}|${previewUrl}`;
-+
-+            // Reason: Freepik/Magnific API 的 name 是长描述，slug 才是简短图标名。
-+            const iconName = icon?.slug || icon?.name || "";
-+            const iconId = icon?.id || Array(12).fill("").map(() => (Math.random() * 36).toString(36)[Math.floor(Math.random() * 36)]).join("");
++        return icons.slice(0, maxResults).map((icon): IEmojiItem => {
++            const iconName = icon.title || icon.slug || "";
++            const svgUrl = `https://www.svgrepo.com/show/${icon.id}/${icon.slug || iconName}.svg`;
++            const urlData = `${svgUrl}|${svgUrl}`;
 +
 +            return {
-+                unicode: `external-${iconId}`,
++                unicode: `external-svgrepo-${icon.id}`,
 +                description: iconName,
 +                description_zh_cn: iconName,
 +                description_ja_jp: iconName,
 +                keywords: `${iconName} __url__${urlData}`,
 +            };
-+        }).slice(0, maxResults);
++        });
 +    } catch (error) {
-+        console.error("FlatIcon search failed:", error);
++        console.error("SVGRepo search failed:", error);
++        return [];
++    }
++};
++
++// Reason: Iconbolt 搜索 API 是其官网前端公开使用的 Algolia 风格接口，key 内嵌在页面 JS 中。
++const ICONBOLT_SEARCH_URL = "https://search.iconbolt.com";
++const ICONBOLT_API_KEY = "22da3809ff3425b0fcd2ffff63fd268361e2dafe235411807157c9917053388a";
++
++const iconboltSlug = (value: string) =>
++    (value || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
++
++const searchIconbolt = async (query: string, maxResults: number = 20): Promise<IEmojiItem[]> => {
++    try {
++        const response = await fetch(`${ICONBOLT_SEARCH_URL}/indexes/icons/search`, {
++            method: "POST",
++            headers: {
++                "Content-Type": "application/json",
++                "Authorization": `Bearer ${ICONBOLT_API_KEY}`,
++            },
++            body: JSON.stringify({ q: query, limit: Math.min(Math.max(maxResults, 1), 96), offset: 0 }),
++        });
++
++        if (!response.ok) {
++            throw new Error(`Iconbolt search error: ${response.statusText}`);
++        }
++
++        const data: IIconboltSearchResponse = await response.json();
++
++        return (data.hits || []).slice(0, maxResults).map((hit): IEmojiItem => {
++            const iconName = hit.name || "";
++            const svgUrl = `https://www.iconbolt.com/iconsets/${iconboltSlug(hit.iconset)}/${iconboltSlug(iconName)}.svg`;
++            const urlData = `${svgUrl}|${svgUrl}`;
++            const keywords = `${iconName} ${hit.iconset || ""} ${hit.style || ""}`.trim();
++
++            return {
++                unicode: `external-iconbolt-${hit.id}`,
++                description: iconName,
++                description_zh_cn: iconName,
++                description_ja_jp: iconName,
++                keywords: `${keywords} __url__${urlData}`,
++            };
++        });
++    } catch (error) {
++        console.error("Iconbolt search failed:", error);
 +        return [];
 +    }
 +};
@@ -416,39 +658,28 @@ index 409d268f50..e49e8f92e5 100644
 +            // 文件不存在或其他错误，继续下载
 +        }
 +
-+        let response: Response | null = null;
-+        const provider = window.siyuan.config.appearance.remoteIconProvider;
-+        if (provider === "icon8" || provider === "iconify") {
-+            response = await fetch(iconUrl);
-+        } else if (provider === "flatIcon") {
-+            const FLAT_ICON_API_KEY = window.siyuan.config.appearance.flatIconAPIKey;
-+            if (!FLAT_ICON_API_KEY) throw new Error("FlatIcon API Key is missing.");
-+            const flatIconDownloadResponse = await fetch(iconUrl, {
-+                headers: {
-+                    "x-freepik-api-key": `${FLAT_ICON_API_KEY}`,
-+                },
-+            });
-+
-+            if (!flatIconDownloadResponse.ok) {
-+                throw new Error(`FlatIcon download URL API error: ${flatIconDownloadResponse.status} ${flatIconDownloadResponse.statusText}`);
++        // Reason: 所有提供方（含抓取类）现在都返回可直接下载的图片/SVG URL，无需 API Key。
++        // Iconify 例外：下载标记为 iconify:{prefix}:{name}，需从缓存或 JSON API 取回 SVG 文本。
++        let blob: Blob;
++        if (iconUrl.startsWith("iconify:")) {
++            const key = iconUrl.slice("iconify:".length);
++            let svg = iconifySvgCache.get(key);
++            if (!svg) {
++                const [prefix, ...rest] = key.split(":");
++                const svgMap = await fetchIconifySvgMap(prefix, [rest.join(":")]);
++                svg = svgMap.get(key);
 +            }
-+
-+            const flatIconDownloadData = await flatIconDownloadResponse.json();
-+            const actualDownloadUrl = flatIconDownloadData.data?.url;
-+            if (!actualDownloadUrl) {
-+                throw new Error("FlatIcon did not return a valid download URL.");
++            if (!svg) {
++                throw new Error("Iconify SVG not available.");
 +            }
-+            response = await fetch(actualDownloadUrl);
++            blob = new Blob([svg], {type: "image/svg+xml"});
++        } else {
++            const response = await fetch(iconUrl);
++            if (!response.ok) {
++                throw new Error(`Failed to download icon: ${response.status} ${response.statusText}`);
++            }
++            blob = await response.blob();
 +        }
-+
-+        if (response === null) {
-+            throw new Error("Failed to determine icon provider for download or response is null.");
-+        }
-+        if (!response.ok) {
-+            throw new Error(`Failed to download icon: ${response.status} ${response.statusText}`);
-+        }
-+
-+        const blob = await response.blob();
 +        const formData = new FormData();
 +
 +        const fileName = `external-${iconId}.${ext}`;
@@ -487,38 +718,22 @@ index 409d268f50..e49e8f92e5 100644
 +        return "";
 +    }
 +    const iconId = unicode.replace("external-", "");
-+    // Reason: Iconify 返回 SVG，需以 .svg 扩展名存储才能被正确渲染。
-+    const ext = window.siyuan.config.appearance.remoteIconProvider === "iconify" ? "svg" : "png";
++    // Reason: Iconify/SVGRepo/Iconbolt 返回 SVG，需以 .svg 扩展名存储才能被正确渲染。
++    const svgProviders = ["iconify", "svgrepo", "iconbolt"];
++    const ext = svgProviders.includes(window.siyuan.config.appearance.remoteIconProvider) ? "svg" : "png";
 +    const assetPath = await downloadAndStoreIcon(downloadUrl, iconId, ext);
 +    return assetPath ? assetPath.replace("emojis/", "").replace(/^\//, "") : "";
 +};
 +
-+function getIconUrls(icon: IIcon8ResponseIcon | IFlatIconDataItem, targetSize: number = 256): { downloadUrl: string; previewUrl: string } {
-+    if ("free_svg" in icon) {
-+        const flatIcon = icon as IFlatIconDataItem;
-+        const thumbnails = Array.isArray(flatIcon.thumbnails) ? flatIcon.thumbnails.sort((a, b) => {
-+            const aWidth = a?.width || 0;
-+            const bWidth = b?.width || 0;
-+            return Math.abs(aWidth - targetSize) - Math.abs(bWidth - targetSize);
-+        }) : [];
++function getIconUrls(icon: IIcon8ResponseIcon, targetSize: number = 256): { downloadUrl: string; previewUrl: string } {
++    const icon8Icon = icon;
++    const icon8Name = (icon8Icon.name || "").toLowerCase();
++    const icon8Id = icon8Icon.id || getRandom();
 +
-+        const thumbnailUrl = thumbnails[0]?.url || "";
-+
-+        return {
-+            // Reason: 显式请求 png 格式，避免默认返回 svg 导致 .png 扩展名文件内容不匹配。
-+            downloadUrl: `https://api.freepik.com/v1/icons/${flatIcon.id || ""}/download?format=png&png_size=${targetSize}`,
-+            previewUrl: thumbnailUrl,
-+        };
-+    } else {
-+        const icon8Icon = icon as IIcon8ResponseIcon;
-+        const icon8Name = (icon8Icon.name || "").toLowerCase();
-+        const icon8Id = icon8Icon.id || getRandom();
-+
-+        return {
-+            downloadUrl: `https://img.icons8.com/?id=${icon8Id}&format=png&size=${targetSize}&name=icons8-${icon8Name}-${targetSize}.png&fromSite=true`,
-+            previewUrl: `https://img.icons8.com/?id=${icon8Id}&format=png&size=${targetSize}&name=icons8-${icon8Name}-${targetSize}.png&fromSite=true`,
-+        };
-+    }
++    return {
++        downloadUrl: `https://img.icons8.com/?id=${icon8Id}&format=png&size=${targetSize}&name=icons8-${icon8Name}-${targetSize}.png&fromSite=true`,
++        previewUrl: `https://img.icons8.com/?id=${icon8Id}&format=png&size=${targetSize}&name=icons8-${icon8Name}-${targetSize}.png&fromSite=true`,
++    };
 +}
 diff --git a/app/src/layout/dock/Files.ts b/app/src/layout/dock/Files.ts
 index 27d5119324..4fa6cc78ad 100644
@@ -629,7 +844,7 @@ index df7442a7f1..6f63085e9f 100644
           * List of installed light themes
           */
 diff --git a/app/src/types/index.d.ts b/app/src/types/index.d.ts
-index 089f1aae71..aeb2d1e378 100644
+index 089f1aae71..223327e77f 100644
 --- a/app/src/types/index.d.ts
 +++ b/app/src/types/index.d.ts
 @@ -1638,7 +1638,7 @@ interface IAVCalc {
@@ -641,7 +856,7 @@ index 089f1aae71..aeb2d1e378 100644
      id: string,
      visible: boolean,
      password: string,
-@@ -1773,3 +1773,86 @@ interface ISiYuanUriBlockInfo {
+@@ -1773,3 +1773,74 @@ interface ISiYuanUriBlockInfo {
      avGroupID?: string;
      avStandalone?: boolean;
  }
@@ -651,6 +866,19 @@ index 089f1aae71..aeb2d1e378 100644
 +  total: number;
 +  limit: number;
 +  start: number;
++}
++
++interface IIconifyIconData {
++  body?: string;
++  width?: number;
++  height?: number;
++}
++
++interface IIconifyIconsResponse {
++  icons?: Record<string, IIconifyIconData>;
++  aliases?: Record<string, { parent?: string }>;
++  width?: number;
++  height?: number;
 +}
 +
 +interface IIcon8ResponseIcon {
@@ -683,49 +911,24 @@ index 089f1aae71..aeb2d1e378 100644
 +  icons: Array<IIcon8ResponseIcon>;
 +}
 +
-+interface IFlatIconDataItem {
-+  id: number;
-+  name: string;
-+  created: string;
++interface ISvgRepoIcon {
++  id: string | number;
 +  slug: string;
-+  style: {
-+    id: number;
-+    name: string;
-+  };
-+  family: {
-+    id: number;
-+    name: string;
-+    total: number;
-+  };
-+  free_svg: boolean;
-+  author: {
-+    id: number;
-+    name: string;
-+    slug: string;
-+    avatar: string;
-+    assets: number;
-+  };
-+  thumbnails: Array<{
-+    width: number;
-+    height: number;
-+    url: string;
-+  }>;
-+  tags: Array<{
-+    slug: string;
-+    name: string;
-+  }>;
++  title: string;
 +}
 +
-+interface IFlatIconResponse {
-+  data: IFlatIconDataItem[];
-+  meta: {
-+    pagination: {
-+      total: number;
-+      last_page: number;
-+      per_page: number;
-+      current_page: number;
-+    };
-+  };
++interface IIconboltSearchHit {
++  id: string;
++  name: string;
++  iconset: string;
++  style?: string;
++  author?: string;
++  featured?: number;
++}
++
++interface IIconboltSearchResponse {
++  hits: IIconboltSearchHit[];
++  estimatedTotalHits?: number;
 +}
 +
 diff --git a/kernel/api/setting_contract.go b/kernel/api/setting_contract.go
