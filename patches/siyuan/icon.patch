@@ -48,10 +48,10 @@ index 2b931f0a79..20f8f338df 100644
          key: "codeBlockTheme",
          keywords: [
 diff --git a/app/src/constants.ts b/app/src/constants.ts
-index 91d8890238..56f786a7c0 100644
+index 6515c7446c..418ad8a919 100644
 --- a/app/src/constants.ts
 +++ b/app/src/constants.ts
-@@ -807,7 +807,7 @@ export abstract class Constants {
+@@ -823,7 +823,7 @@ export abstract class Constants {
              data: [
                  [{
                      type: "file",
@@ -103,7 +103,7 @@ index fcf3801eb3..26fc8fd0df 100644
 +    return emoji.description;
 +};
 diff --git a/app/src/emoji/index.ts b/app/src/emoji/index.ts
-index 409d268f50..0d27e49816 100644
+index 4296a414e0..95de2daa66 100644
 --- a/app/src/emoji/index.ts
 +++ b/app/src/emoji/index.ts
 @@ -14,7 +14,8 @@ import {setPosition} from "../util/setPosition";
@@ -222,8 +222,8 @@ index 409d268f50..0d27e49816 100644
 +            this.imageObserver?.observe(item));
      }
  
-     public loadMoreEmojis(direction: "previous" | "next" = "next") {
-@@ -305,6 +374,11 @@ export class EmojiPanelController {
+     public moveSelection(key: string) {
+@@ -290,6 +359,11 @@ export class EmojiPanelController {
  
      public deactivate() {
          this.active = false;
@@ -298,11 +298,6 @@ index 409d268f50..0d27e49816 100644
  export const getEmojiTitle = (index: number) => {
      if (window.siyuan.config.lang === "zh-CN") {
          return window.siyuan.emojis[index].title_zh_cn;
-@@ -1707,3 +1790,4 @@ export const reloadEmoji = (callback?: () => void) => {
-         callback?.();
-     });
- };
-+
 diff --git a/app/src/emoji/remoteIcons.ts b/app/src/emoji/remoteIcons.ts
 new file mode 100644
 index 0000000000..bff93c92bf
@@ -846,10 +841,10 @@ index 0000000000..bff93c92bf
 +    };
 +}
 diff --git a/app/src/layout/dock/Files.ts b/app/src/layout/dock/Files.ts
-index 27d5119324..4fa6cc78ad 100644
+index c6263966ed..a69cf1b447 100644
 --- a/app/src/layout/dock/Files.ts
 +++ b/app/src/layout/dock/Files.ts
-@@ -109,6 +109,8 @@ export class Files extends Model {
+@@ -110,6 +110,8 @@ export class Files extends Model {
          <svg><use xlink:href="#iconContract"></use></svg>
      </span>
      <div class="fn__space${window.siyuan.config.readonly ? " fn__none" : ""}"></div>
@@ -858,7 +853,7 @@ index 27d5119324..4fa6cc78ad 100644
      <div data-type="more" data-menu="true" class="ariaLabel block__icon${window.siyuan.config.readonly ? " fn__none" : ""}" data-position="north" aria-label="${window.siyuan.languages.more}">
          <svg><use xlink:href="#iconMore"></use></svg>
      </div>
-@@ -226,6 +228,13 @@ export class Files extends Model {
+@@ -230,6 +232,13 @@ export class Files extends Model {
                      selectOpenTab();
                      event.preventDefault();
                      break;
@@ -872,7 +867,7 @@ index 27d5119324..4fa6cc78ad 100644
                  } else if (type === "more") {
                      toggleMenu({
                          target: target, build: () => {
-@@ -1172,14 +1181,6 @@ export class Files extends Model {
+@@ -1183,14 +1192,6 @@ export class Files extends Model {
          window.siyuan.menus.menu.remove();
          window.siyuan.menus.menu.element.setAttribute("data-name", Constants.MENU_DOC_TREE_PANEL_MORE);
          if (!window.siyuan.config.readonly) {
@@ -888,10 +883,10 @@ index 27d5119324..4fa6cc78ad 100644
                  window.siyuan.menus.menu.append(new MenuItem({
                      id: "newEncryptedNotebook",
 diff --git a/app/src/protyle/hint/index.ts b/app/src/protyle/hint/index.ts
-index c3f2863bd2..d13426d49d 100644
+index 4903702c03..24899be65f 100644
 --- a/app/src/protyle/hint/index.ts
 +++ b/app/src/protyle/hint/index.ts
-@@ -1139,10 +1139,11 @@ ${genHintItemHTML(item)}
+@@ -1141,10 +1141,11 @@ ${genHintItemHTML(item)}
              this.emojiPanel = new EmojiPanelController(
                  panelElement,
                  panelElement.nextElementSibling as HTMLElement,
@@ -906,10 +901,10 @@ index c3f2863bd2..d13426d49d 100644
          this.emojiBrowseMode = value === "";
          this.emojiPanel.renderSearch(value, 256);
 diff --git a/app/src/types/api/index.d.ts b/app/src/types/api/index.d.ts
-index 00625d67b3..7a5cbdf133 100644
+index 34901731ee..5dd8b52aca 100644
 --- a/app/src/types/api/index.d.ts
 +++ b/app/src/types/api/index.d.ts
-@@ -2126,7 +2126,7 @@ export type SearchWidgetResult = { "content": string; "name": string; };
+@@ -2506,7 +2506,7 @@ export type SearchWidgetResult = { "content": string; "name": string; };
  
  export type SetAIRequestInput = { "agent"?: SettingAgentInput | null; "decision"?: SettingDecisionInput | null; "editing"?: SettingEditingInput | null; "embedding"?: SettingEmbeddingInput | null; "imageGeneration"?: SettingImageGenerationInput | null; "mcp"?: SettingMCPInput | null; "memory"?: SettingMemoryInput | null; "providers"?: Array<SettingProviderInput | null> | null; "rerank"?: SettingRerankInput | null; "web"?: SettingAIWebInput | null; };
  
@@ -918,7 +913,7 @@ index 00625d67b3..7a5cbdf133 100644
  
  export type SetAssetAnnotationRequestInput = { "baseData"?: string | null; "data": string; "path": string; };
  
-@@ -2220,13 +2220,13 @@ export type SettingAgentSkills = { "builtinDisabled": Array<string> | null; "use
+@@ -2602,13 +2602,13 @@ export type SettingAgentSkills = { "builtinDisabled": Array<string> | null; "use
  
  export type SettingAgentSkillsInput = { "builtinDisabled"?: Array<string> | null; "userEnabled"?: Array<string> | null; };
  
@@ -935,10 +930,10 @@ index 00625d67b3..7a5cbdf133 100644
  export type SettingAppearanceTheme = { "frontends"?: Array<string>; "label": string; "name": string; };
  
 diff --git a/app/src/types/config.d.ts b/app/src/types/config.d.ts
-index df7442a7f1..6f63085e9f 100644
+index 68c3a1bfaa..f6c1a9e7d7 100644
 --- a/app/src/types/config.d.ts
 +++ b/app/src/types/config.d.ts
-@@ -394,6 +394,14 @@ declare namespace Config {
+@@ -410,6 +410,14 @@ declare namespace Config {
           * The language used by the current user
           */
          lang: string;
@@ -954,10 +949,10 @@ index df7442a7f1..6f63085e9f 100644
           * List of installed light themes
           */
 diff --git a/app/src/types/index.d.ts b/app/src/types/index.d.ts
-index 089f1aae71..223327e77f 100644
+index d1d624839b..6642b49eb3 100644
 --- a/app/src/types/index.d.ts
 +++ b/app/src/types/index.d.ts
-@@ -1638,7 +1638,7 @@ interface IAVCalc {
+@@ -1646,7 +1646,7 @@ interface IAVCalc {
      result?: IAVCellValue
  }
  
@@ -966,7 +961,7 @@ index 089f1aae71..223327e77f 100644
      id: string,
      visible: boolean,
      password: string,
-@@ -1773,3 +1773,74 @@ interface ISiYuanUriBlockInfo {
+@@ -1781,3 +1781,73 @@ interface ISiYuanUriBlockInfo {
      avGroupID?: string;
      avStandalone?: boolean;
  }
@@ -1040,12 +1035,11 @@ index 089f1aae71..223327e77f 100644
 +  hits: IIconboltSearchHit[];
 +  estimatedTotalHits?: number;
 +}
-+
 diff --git a/kernel/api/setting_contract.go b/kernel/api/setting_contract.go
-index 323079f187..f3d570828a 100644
+index 350b713e29..2ebff96d10 100644
 --- a/kernel/api/setting_contract.go
 +++ b/kernel/api/setting_contract.go
-@@ -676,6 +676,8 @@ func settingAppearancePayload(value *conf.Appearance) *apicontract.SettingAppear
+@@ -698,6 +698,8 @@ func settingAppearancePayload(value *conf.Appearance) *apicontract.SettingAppear
  	result.StatusBar = settingStatusBarPayload(value.StatusBar)
  	result.Notifications = settingNotificationsPayload(value.Notifications)
  	result.EntryVisibility = settingEntryVisibilityPayload(value.EntryVisibility)
@@ -1055,10 +1049,10 @@ index 323079f187..f3d570828a 100644
  }
  
 diff --git a/kernel/apicontract/schema.json b/kernel/apicontract/schema.json
-index dc235a07c5..bb0d39516a 100644
+index fe52782c8f..eb4759a438 100644
 --- a/kernel/apicontract/schema.json
 +++ b/kernel/apicontract/schema.json
-@@ -44376,6 +44376,16 @@
+@@ -53108,6 +53108,16 @@
              }
            ]
          },
@@ -1075,7 +1069,7 @@ index dc235a07c5..bb0d39516a 100644
          "globalFontFamilies": {
            "anyOf": [
              {
-@@ -44566,6 +44576,16 @@
+@@ -53298,6 +53308,16 @@
              }
            ]
          },
@@ -1092,7 +1086,7 @@ index dc235a07c5..bb0d39516a 100644
          "showFloatingDockBar": {
            "anyOf": [
              {
-@@ -47998,6 +48018,9 @@
+@@ -56895,6 +56915,9 @@
              }
            ]
          },
@@ -1102,7 +1096,7 @@ index dc235a07c5..bb0d39516a 100644
          "globalFontFamilies": {
            "anyOf": [
              {
-@@ -48118,6 +48141,9 @@
+@@ -57015,6 +57038,9 @@
              }
            ]
          },
@@ -1112,7 +1106,7 @@ index dc235a07c5..bb0d39516a 100644
          "showFloatingDockBar": {
            "anyOf": [
              {
-@@ -48162,6 +48188,7 @@
+@@ -57059,6 +57085,7 @@
          "compactMode",
          "darkThemes",
          "entryVisibility",
@@ -1120,7 +1114,7 @@ index dc235a07c5..bb0d39516a 100644
          "globalFontFamilies",
          "hideStatusBar",
          "hideToolbar",
-@@ -48178,6 +48205,7 @@
+@@ -57075,6 +57102,7 @@
          "notifications",
          "outlineKeepCurrentExpand",
          "pdfTheme",
@@ -1128,7 +1122,7 @@ index dc235a07c5..bb0d39516a 100644
          "showFloatingDockBar",
          "showFloatingStatusBar",
          "statusBar",
-@@ -48313,6 +48341,16 @@
+@@ -57210,6 +57238,16 @@
              }
            ]
          },
@@ -1145,7 +1139,7 @@ index dc235a07c5..bb0d39516a 100644
          "globalFontFamilies": {
            "anyOf": [
              {
-@@ -48503,6 +48541,16 @@
+@@ -57400,6 +57438,16 @@
              }
            ]
          },
@@ -1163,10 +1157,10 @@ index dc235a07c5..bb0d39516a 100644
            "anyOf": [
              {
 diff --git a/kernel/apicontract/setting.go b/kernel/apicontract/setting.go
-index 25c9b642af..90cd08fe6b 100644
+index 54242662db..6cc4dd2125 100644
 --- a/kernel/apicontract/setting.go
 +++ b/kernel/apicontract/setting.go
-@@ -511,6 +511,8 @@ type SettingAppearance struct {
+@@ -543,6 +543,8 @@ type SettingAppearance struct {
  	StatusBar                *SettingStatusBar         `json:"statusBar" api:"optional,nullable"`
  	Notifications            *SettingNotifications     `json:"notifications" api:"optional,nullable"`
  	EntryVisibility          *SettingEntryVisibility   `json:"entryVisibility" api:"optional,nullable"`
@@ -1176,7 +1170,7 @@ index 25c9b642af..90cd08fe6b 100644
  
  // SettingPDFTheme 明亮界面默认 light，暗黑界面默认 dark；主题值只接受 light、dark。
 diff --git a/kernel/conf/appearance.go b/kernel/conf/appearance.go
-index 4f7aaccb3a..be75c2786a 100644
+index 872f4e7808..4820563f34 100644
 --- a/kernel/conf/appearance.go
 +++ b/kernel/conf/appearance.go
 @@ -41,6 +41,8 @@ type Appearance struct {
