@@ -80,7 +80,7 @@ jobs:
 
           # Fail loudly if patches did not actually change the tree
           grep -q "localVIPUser" kernel/model/cloud_service.go
-          grep -q "iconify.design" app/src/emoji/index.ts
+          grep -q "iconify.design" app/src/emoji/remoteIcons.ts
 
           git status
 
