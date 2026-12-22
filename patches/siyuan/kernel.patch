@@ -1,8 +1,8 @@
 diff --git a/app/appearance/langs/en.json b/app/appearance/langs/en.json
-index b93f3e1739..9227c9f3d7 100644
+index dabd0ef95a..c32459b748 100644
 --- a/app/appearance/langs/en.json
 +++ b/app/appearance/langs/en.json
-@@ -3150,7 +3150,7 @@
+@@ -3646,7 +3646,7 @@
  	"mobileModeTip": "Use mobile interface layout when disabled",
  	"checkUpdate": "Check update",
  	"currentVer": "Current version",
