@@ -1,8 +1,8 @@
 diff --git a/kernel/model/cloud_service.go b/kernel/model/cloud_service.go
-index 3f8cdcd583..642e67f016 100644
+index fe8ff03607..d0f8292fbf 100644
 --- a/kernel/model/cloud_service.go
 +++ b/kernel/model/cloud_service.go
-@@ -381,15 +381,50 @@ func refreshAnnouncement() {
+@@ -382,15 +382,50 @@ func refreshAnnouncement() {
  	}
  }
  
@@ -56,8 +56,8 @@ index 3f8cdcd583..642e67f016 100644
 +	}
  	release := lockAssetSourceChange()
  	defer release()
- 	previousUserID := ""
-@@ -457,10 +492,7 @@ Net:
+ 	if user := Conf.GetUser(); token != "" && (user == nil || user.UserToken != token) {
+@@ -462,10 +497,7 @@ Net:
  		return user, err
  	}
  
